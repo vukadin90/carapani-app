@@ -1136,6 +1136,7 @@ async function deleteHomeFeedPost(kind,id){
  if(kind==='ride'){await deleteRide(id);return;}
  if(kind==='event'){await deleteContent('club_events',id);return;}
  if(kind==='news'){await deleteContent('club_announcements',id);return;}
+ if(kind==='meeting'){await deleteMeeting(id);return;}
  alert('Nepoznata vrsta objave.');
 }
 function homeFeedEditButton(post,kind){
