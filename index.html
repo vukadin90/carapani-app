@@ -896,7 +896,7 @@ function updateFinanceForm(){
  if(amount){if(type==='membership'){amount.value=String(period==='annual'?financeMonthlyFee*12:financeMonthlyFee);amount.readOnly=true;}else{amount.readOnly=false;}}
 }
 async function saveFinanceTransaction(){
- if(!canManageFinance||!session){alert('Samo administrator može da evidentira stavke blagajne.');return;}
+ if(!canManageFinance||!session){alert('Nemaš dozvolu za evidentiranje stavki blagajne.');return;}
  const type=$('financeType')?.value,transactionDate=$('financeDate')?.value,description=$('financeDescription')?.value?.trim()||'';
  const payload={transaction_type:type,transaction_date:transactionDate,description,amount:Number($('financeAmount')?.value||0)};
  if(!transactionDate||!payload.amount||payload.amount<=0){alert('Unesi ispravan datum i iznos.');return;}
@@ -1016,7 +1016,7 @@ async function loadFinanceAuditLog(){
  const ids=[...new Set((data||[]).map(x=>x.actor_id).filter(Boolean))];
  let names={};
  if(ids.length){const result=await db.from('profiles').select('id,full_name').in('id',ids);(result.data||[]).forEach(p=>names[p.id]=p.full_name||'Administrator');}
- box.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><h4 class="finance-section-title">ISTORIJA IZMENA</h4><button type="button" class="btn danger" onclick="clearFinanceAuditLog()">OBRIŠI ISTORIJU</button></div><div class="finance-scroll"><table class="finance-table"><thead><tr><th>VREME</th><th>IZVRŠIO</th><th>ŠTA JE URAĐENO</th></tr></thead><tbody>'+
+ box.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><h4 class="finance-section-title">ISTORIJA IZMENA</h4>'+(isAdmin?'<button type="button" class="btn danger" onclick="clearFinanceAuditLog()">OBRIŠI ISTORIJU</button>':'')+'</div><div class="finance-scroll"><table class="finance-table"><thead><tr><th>VREME</th><th>IZVRŠIO</th><th>ŠTA JE URAĐENO</th></tr></thead><tbody>'+
  (data||[]).map(x=>'<tr><td>'+esc(new Date(x.changed_at).toLocaleString('sr-RS'))+'</td><td>'+esc(names[x.actor_id]||'Nepoznato')+'</td><td>'+esc(financeAuditItemDescription(x))+'</td></tr>').join('')+
  ((data||[]).length?'':'<tr><td colspan="3">Istorija izmena je prazna.</td></tr>')+
  '</tbody></table></div>';
