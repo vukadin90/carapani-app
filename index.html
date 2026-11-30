@@ -1330,7 +1330,7 @@ async function loadActivityLog(){
  });
  el.innerHTML='<div style="margin-bottom:12px;color:#a4a8ad;font-size:12px">Izaberi člana da vidiš njegovu istoriju prisustva.</div>'+(visible.length?visible.map(m=>{const x=counts[m.id]||{meeting:0,event:0,ride:0};const total=x.meeting+x.event+x.ride;return '<button type="button" class="activity-member-row" onclick="openMemberActivityHistory(\''+esc(m.id)+'\')"><b>'+esc(m.full_name||'Član kluba')+'</b><span class="activity-member-total">'+total+'</span></button>';}).join(''):'<div class="empty">Trenutno nema članova u evidenciji.</div>')+
  '<p class="muted" style="margin-top:14px">Ukupno prikazanih članova: '+visible.length+'. Broje se samo prisustva koja je administrator čekirao i sačuvao.</p>'+
- '<div class="activity-roster-actions"><button type="button" class="btn" onclick="openActivityRosterEditor(\\'add\\')">＋ DODAJ ČLANA</button><button type="button" class="btn secondary" onclick="openActivityRosterEditor(\\'remove\\')">－ UKLONI ČLANA</button></div>';
+ '<div class="activity-roster-actions"><button type="button" class="btn" onclick="openActivityRosterEditor(\'add\')">＋ DODAJ ČLANA</button><button type="button" class="btn secondary" onclick="openActivityRosterEditor(\'remove\')">－ UKLONI ČLANA</button></div>';
 }
 async function openActivityRosterEditor(mode){
  if(!isAdmin){alert('Samo administrator može da menja evidenciju.');return;}
