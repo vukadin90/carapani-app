@@ -181,7 +181,7 @@ body:has(.modalback.activity-roster-fullscreen.show) .activity-roster-actions{di
 const SUPABASE_URL='https://gbmbnapxvetedlfpgtit.supabase.co';
 const SUPABASE_KEY='sb_publishable_9GrOIhDzus7HQYGfTXpJqw_3GobgKaI';
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-let session=null, profile=null, isAdmin=false, canViewFinance=false, canPublishAnnouncements=false;
+let session=null, profile=null, isAdmin=false, canViewFinance=false, canManageFinance=false, canPublishAnnouncements=false;
 let editPostMode=null;
 let financeYear=new Date().getFullYear(),financeTransactions=[],financeMembers=[],financeRosterIds=[],financeMonthlyFee=1000;
 const PUSH_VAPID_PUBLIC_KEY='BOlA_LxT67z8xE6S-tKuXswZ50ThqLXj_JYskySJO_hC2u7WbADlOJTxjQR5a54t5gh4gqC1l1TrgS8RRrHK8Oo';
@@ -224,7 +224,7 @@ function updateMainMenuOptions(){
   options.push({label:'Sastanci',icon:'📝',action:'meetings'});
   options.push({label:'Evidencija aktivnosti',icon:'📊',action:'activity-log'});
  }
- if(isAdmin||canViewFinance){
+ if(isAdmin||canViewFinance||canManageFinance){
   options.push({label:'Članarina i blagajna',icon:'💰',action:'finance'});
  }
  panel.innerHTML=options.map(item=>'<button type="button" onclick="openMainMenuAction(&quot;'+item.action+'&quot;)">'+item.icon+' <span>'+item.label+'</span><b>›</b></button>').join('');
@@ -234,7 +234,7 @@ function openMainMenuAction(action){
  const panel=$('mainMenuPanel');if(panel)panel.style.display='none';
  const button=$('mainMenuButton');if(button)button.setAttribute('aria-expanded','false');
  if(!session||!profile?.approved){alert('Prijavi se kao odobren član kluba.');return;}
- if(action==='finance'&&!isAdmin&&!canViewFinance){alert('Nemaš dozvolu za pregled blagajne.');return;}
+ if(action==='finance'&&!isAdmin&&!canViewFinance&&!canManageFinance){alert('Nemaš dozvolu za pregled blagajne.');return;}
   if(action==='event'&&!isAdmin){alert('Samo administrator može dodavati događaje iz ovog menija.');return;}
  if(action==='announcement'&&!isAdmin){alert('Samo administrator može dodavati obaveštenja iz ovog menija.');return;}
  if(action==='meetings'&&!isAdmin){alert('Sastanke mogu da vide i objavljuju samo administratori.');return;}
@@ -616,12 +616,12 @@ function renderClubFinance(){
   if(t.transaction_type==='donation')details=(t.is_anonymous?'Anonimna donacija':(t.donor_name?'Donator: '+t.donor_name:'Donacija'))+(details?' · '+details:'');
   if(t.category)details=t.category+(details?' · '+details:'');
   const amountClass=t.transaction_type==='expense'?'finance-negative':'finance-positive';
-  const actions=isAdmin?'<div class="finance-row-actions"><button class="btn secondary" onclick="openFinanceEdit(\''+t.id+'\')">IZMENI</button><button class="btn danger" onclick="deleteFinanceTransaction(\''+t.id+'\')">✕</button></div>':'';
-  return '<tr><td>'+esc(dateOnly(t.transaction_date))+'</td><td>'+esc(financeTypeName(t.transaction_type))+'</td><td>'+esc(details)+'</td><td class="'+amountClass+'">'+(t.transaction_type==='expense'?'−':'+')+financeMoney(t.amount)+'</td>'+(isAdmin?'<td>'+actions+'</td>':'')+'</tr>';
+  const actions=(isAdmin||canManageFinance)?'<div class="finance-row-actions"><button class="btn secondary" onclick="openFinanceEdit(\''+t.id+'\')">IZMENI</button><button class="btn danger" onclick="deleteFinanceTransaction(\''+t.id+'\')">✕</button></div>':'';
+  return '<tr><td>'+esc(dateOnly(t.transaction_date))+'</td><td>'+esc(financeTypeName(t.transaction_type))+'</td><td>'+esc(details)+'</td><td class="'+amountClass+'">'+(t.transaction_type==='expense'?'−':'+')+financeMoney(t.amount)+'</td>'+((isAdmin||canManageFinance)?'<td>'+actions+'</td>':'')+'</tr>';
  }).join('');
  const today=new Date().toISOString().slice(0,10);
  const memberOptions=financeMembers.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.full_name||'Član kluba')+'</option>').join('');
- const adminForm=isAdmin?'<div class="actions"><button class="btn" onclick="openFinanceAddExternalMember()">＋ DODAJ ČLANA</button><button class="btn secondary" onclick="openFinanceRosterManager()">IZBOR ČLANOVA</button><button class="btn secondary" onclick="loadFinanceAuditLog()">ISTORIJA IZMENA</button><button class="btn secondary" onclick="exportFinanceCsv()">IZVEZI CSV</button></div><div id="financeManageList"></div>' +
+ const adminForm=(isAdmin||canManageFinance)?'<div class="actions"><button class="btn" onclick="openFinanceAddExternalMember()">＋ DODAJ ČLANA</button><button class="btn secondary" onclick="openFinanceRosterManager()">IZBOR ČLANOVA</button><button class="btn secondary" onclick="loadFinanceAuditLog()">ISTORIJA IZMENA</button><button class="btn secondary" onclick="exportFinanceCsv()">IZVEZI CSV</button></div><div id="financeManageList"></div>' +
  '<div id="financeEntryBox" class="formbox" style="display:none"><h3>NOVA STAVKA BLAGAJNE</h3>'+
  '<label>VRSTA STAVKE</label><select class="field" id="financeType" onchange="updateFinanceForm()"><option value="membership">Članarina</option><option value="donation">Donacija</option><option value="other_income">Ostali prihod</option><option value="expense">Trošak kluba</option></select>'+
  '<div id="financeMemberFields"><label>ČLAN</label><select class="field" id="financeMember">'+memberOptions+'</select><label>GODINA ČLANARINE</label><input class="field" id="financeMembershipYear" type="number" min="2000" max="2200" value="'+financeYear+'"><div id="financeMonthField"><label>MESEC(I) UPLATE</label><div class="finance-month-pick" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 14px">'+monthNames.map((m,i)=>'<label style="display:flex;align-items:center;gap:7px;padding:9px 7px;border:1px solid #3a3f46;border-radius:7px;background:#202328;font-size:13px"><input type="checkbox" class="financeMonthCheck" value="'+(i+1)+'" '+((i+1)===currentMonth?'checked':'')+' style="width:17px;height:17px;accent-color:#22a06b">'+m+'</label>').join('')+'</div></div></div>'+
@@ -647,7 +647,7 @@ function openFinanceExpenses(){
   const details=[t.category,t.description].filter(Boolean).join(' · ');
   return '<button type="button" class="finance-expense-item" onclick="openFinanceExpenseDetail(\''+t.id+'\')"><span class="finance-expense-date">'+esc(dateOnly(t.transaction_date))+'</span><span class="finance-expense-description">'+esc(details||'Trošak kluba')+'</span><strong class="finance-negative finance-expense-amount">−'+financeMoney(t.amount)+'</strong><span class="finance-expense-chevron">›</span></button>';
  }).join('');
- modal('<h3>TROŠKOVI BLAGAJNE · '+financeYear+'</h3>'+(isAdmin?'<button class="btn" style="width:100%;margin:0 0 14px" onclick="openFinanceAddExpense()">＋ DODAJ TROŠAK</button>':'')+'<div class="finance-kpi"><small>UKUPAN RASHOD</small><strong class="finance-negative">'+financeMoney(total)+'</strong></div><div class="finance-expense-list">'+(rows||'<div class="empty">Nema evidentiranih troškova za izabranu godinu.</div>')+'</div><p class="muted" style="text-align:center;margin-top:12px">Pritisni na trošak za detalje i izmene.</p>');
+ modal('<h3>TROŠKOVI BLAGAJNE · '+financeYear+'</h3>'+((isAdmin||canManageFinance)?'<button class="btn" style="width:100%;margin:0 0 14px" onclick="openFinanceAddExpense()">＋ DODAJ TROŠAK</button>':'')+'<div class="finance-kpi"><small>UKUPAN RASHOD</small><strong class="finance-negative">'+financeMoney(total)+'</strong></div><div class="finance-expense-list">'+(rows||'<div class="empty">Nema evidentiranih troškova za izabranu godinu.</div>')+'</div><p class="muted" style="text-align:center;margin-top:12px">Pritisni na trošak za detalje i izmene.</p>');
 }
 async function openFinanceViewersManager(){
  if(!isAdmin)return;
@@ -691,12 +691,12 @@ async function saveFinanceViewers(){
  }
 }
 function openFinanceRosterManager(){
- if(!isAdmin)return;
+ if(!canManageFinance)return;
  const options=financeMembers.map(member=>'<label style="display:flex;align-items:center;gap:10px;padding:10px;border:1px solid #3a3f46;border-radius:8px;background:#202328;margin:6px 0"><input type="checkbox" class="financeRosterCheck" value="'+esc(member.id)+'" '+(financeRosterIds.includes(member.id)?'checked':'')+' style="width:18px;height:18px;accent-color:#22a06b"><span style="font-weight:700">'+esc(member.full_name||'Član kluba')+'</span></label>').join('');
  modal('<h3>IZBOR ČLANOVA ZA ČLANARINU</h3><p class="muted">Označi članove koji treba da budu prikazani u evidenciji članarina. Članovi koji nisu označeni neće biti prikazani, ali njihove ranije uplate ostaju sačuvane.</p><div style="max-height:55vh;overflow:auto;padding-right:3px">'+(options||'<p class="muted">Nema odobrenih članova.</p>')+'</div><div class="actions" style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="btn" onclick="saveFinanceRoster()">SAČUVAJ IZBOR</button><button type="button" class="btn danger" onclick="saveFinanceRoster()">SAČUVAJ UKLANJANJE</button><button type="button" class="btn secondary" onclick="closeModal()">OTKAŽI</button></div>');
 }
 async function saveFinanceRoster(){
- if(!isAdmin||!session)return;
+ if(!canManageFinance||!session)return;
  const selected=[...document.querySelectorAll('.financeRosterCheck:checked')].map(el=>el.value);
  const current=financeRosterIds.slice();
  const toAdd=selected.filter(id=>!current.includes(id));
@@ -712,14 +712,14 @@ async function saveFinanceRoster(){
  closeModal();await loadClubFinance();
 }
 function openFinanceAddExternalMember(){
- if(!isAdmin)return;
+ if(!canManageFinance)return;
  const monthNames=['Jan.','Feb.','Mart.','Apr.','Maj.','Jun.','Jul.','Avg.','Sep.','Okt.','Nov.','Dec.'];
  const currentMonth=new Date().getMonth()+1;
  const checks=monthNames.map((name,i)=>'<label style="display:flex;align-items:center;gap:7px;padding:9px 7px;border:1px solid #3a3f46;border-radius:7px;background:#202328;font-size:13px"><input type="checkbox" class="financeExternalMonth" value="'+(i+1)+'" '+((i+1)===currentMonth?'checked':'')+' style="width:17px;height:17px;accent-color:#22a06b">'+name+'</label>').join('');
  modal('<h3>DODAJ ČLANA U BLAGAJNU</h3><p class="muted">Unesi ime i prezime osobe koja nije registrovana u aplikaciji.</p><label>IME I PREZIME</label><input class="field" id="financeExternalMemberName" type="text" maxlength="100" autocomplete="name" placeholder="Ime i prezime"><label>GODINA ČLANARINE</label><input class="field" id="financeExternalMemberYear" type="number" min="2000" max="2200" value="'+financeYear+'"><label>MESEC(I) UPLATE</label><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 14px">'+checks+'</div><p class="muted">Iznos za svaki označeni mesec: '+financeMoney(financeMonthlyFee)+'.</p><div class="actions"><button type="button" class="btn" onclick="saveFinanceExternalMember()">SAČUVAJ ČLANA</button><button type="button" class="btn secondary" onclick="closeModal()">OTKAŽI</button></div>');
 }
 async function saveFinanceExternalMember(){
- if(!isAdmin||!session)return;
+ if(!canManageFinance||!session)return;
  const name=$('financeExternalMemberName')?.value?.trim().replace(/\\s+/g,' ');
  const year=Number($('financeExternalMemberYear')?.value);
  const months=[...document.querySelectorAll('.financeExternalMonth:checked')].map(el=>Number(el.value)).filter(m=>m>=1&&m<=12);
@@ -734,7 +734,7 @@ async function saveFinanceExternalMember(){
  closeModal();await loadClubFinance();
 }
 function openFinanceExternalMemberDues(encodedName){
- if(!isAdmin)return;
+ if(!canManageFinance)return;
  const memberName=decodeURIComponent(encodedName||'');
  const normalized=memberName.trim().toLowerCase();
  const payments=financeYearRows().filter(t=>t.transaction_type==='membership'&&!t.member_id&&String(t.member_name_snapshot||'').trim().toLowerCase()===normalized&&Number(t.membership_year)===Number(financeYear));
@@ -745,7 +745,7 @@ function openFinanceExternalMemberDues(encodedName){
  modal('<h3>ČLANARINA · '+esc(memberName)+'</h3><div class="formbox"><p class="muted">Evidentirani meseci za '+financeYear+'</p><b>'+esc(paidList)+'</b></div><label>IZABERI JEDAN ILI VIŠE MESECI</label><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:8px 0 14px">'+months+'</div><div class="actions"><button class="btn" onclick="addFinanceExternalMemberDues(\''+encodeURIComponent(memberName)+'\')">DODAJ ČLANARINU</button><button class="btn danger" onclick="removeFinanceExternalMemberDues(\''+encodeURIComponent(memberName)+'\')">UKLONI ČLANARINU</button></div><p class="muted">Možeš označiti više meseci odjednom. Već plaćeni meseci biće preskočeni prilikom dodavanja.</p>');
 }
 async function addFinanceExternalMemberDues(encodedName){
- if(!isAdmin||!session)return;
+ if(!canManageFinance||!session)return;
  const memberName=decodeURIComponent(encodedName||'');
  const months=[...document.querySelectorAll('input[name="financeExternalDuesMonth"]:checked')].map(el=>Number(el.value)).filter(m=>m>=1&&m<=12);
  if(!memberName||!months.length){alert('Izaberi najmanje jedan mesec.');return;}
@@ -760,7 +760,7 @@ async function addFinanceExternalMemberDues(encodedName){
  closeModal();await loadClubFinance();
 }
 async function removeFinanceExternalMemberDues(encodedName){
- if(!isAdmin)return;
+ if(!canManageFinance)return;
  const memberName=decodeURIComponent(encodedName||'');
  const months=[...document.querySelectorAll('input[name="financeExternalDuesMonth"]:checked')].map(el=>Number(el.value)).filter(m=>m>=1&&m<=12);
  if(!months.length){alert('Izaberi najmanje jedan mesec.');return;}
@@ -772,7 +772,7 @@ async function removeFinanceExternalMemberDues(encodedName){
  closeModal();await loadClubFinance();
 }
 function openFinanceMemberDues(memberId){
- if(!isAdmin)return;
+ if(!canManageFinance)return;
  const member=financeMembers.find(m=>m.id===memberId);if(!member)return;
  const payments=financeYearRows().filter(t=>t.transaction_type==='membership'&&t.member_id===memberId);
  const paid=new Set(payments.filter(t=>t.membership_period!=='annual').map(t=>Number(t.membership_month)));
@@ -782,7 +782,7 @@ function openFinanceMemberDues(memberId){
  modal('<h3>ČLANARINA · '+esc(member.full_name||'Član kluba')+'</h3><div class="formbox"><p class="muted">Evidentirani meseci za '+financeYear+'</p><b>'+esc(paidList)+'</b></div><label>IZABERI JEDAN ILI VIŠE MESECI</label><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:8px 0 14px">'+months+'</div><div class="actions"><button class="btn" onclick="addFinanceMemberDues(\''+memberId+'\')">DODAJ ČLANARINU</button><button class="btn danger" onclick="removeFinanceMemberDues(\''+memberId+'\')">UKLONI ČLANARINU</button></div><p class="muted">Možeš označiti više meseci odjednom. Već plaćeni meseci biće preskočeni prilikom dodavanja.</p>');
 }
 async function addFinanceMemberDues(memberId){
- if(!isAdmin||!session)return;
+ if(!canManageFinance||!session)return;
  const months=[...document.querySelectorAll('input[name="financeMemberDuesMonth"]:checked')].map(el=>Number(el.value)).filter(m=>m>=1&&m<=12);
  const member=financeMembers.find(m=>m.id===memberId);if(!member||!months.length){alert('Izaberi najmanje jedan mesec.');return;}
  const existing=financeYearRows().filter(t=>t.transaction_type==='membership'&&t.member_id===memberId&&Number(t.membership_year)===Number(financeYear)).map(t=>Number(t.membership_month));
@@ -796,7 +796,7 @@ async function addFinanceMemberDues(memberId){
  closeModal();await loadClubFinance();
 }
 async function removeFinanceMemberDues(memberId){
- if(!isAdmin)return;
+ if(!canManageFinance)return;
  const months=[...document.querySelectorAll('input[name="financeMemberDuesMonth"]:checked')].map(el=>Number(el.value)).filter(m=>m>=1&&m<=12);
  if(!months.length){alert('Izaberi najmanje jedan mesec.');return;}
  const payments=financeYearRows().filter(t=>t.transaction_type==='membership'&&t.member_id===memberId&&Number(t.membership_year)===Number(financeYear)&&months.includes(Number(t.membership_month)));
@@ -814,14 +814,14 @@ function openFinanceDonations(){
   const details=[who,t.description].filter(Boolean).join(' · ');
   return '<button type="button" class="finance-expense-item" onclick="openFinanceDonationDetail(\''+t.id+'\')"><span class="finance-expense-date">'+esc(dateOnly(t.transaction_date))+'</span><span class="finance-expense-description">'+esc(details)+'</span><strong class="finance-positive finance-expense-amount">+'+financeMoney(t.amount)+'</strong><span class="finance-expense-chevron">›</span></button>';
  }).join('');
- modal('<h3>DONACIJE BLAGAJNE · '+financeYear+'</h3>'+(isAdmin?'<button class="btn" style="width:100%;margin:0 0 14px" onclick="openFinanceAddDonation()">＋ DODAJ DONACIJU</button>':'')+'<div class="finance-kpi"><small>UKUPNO DONACIJA</small><strong class="finance-positive">'+financeMoney(total)+'</strong></div><div class="finance-expense-list">'+(rows||'<div class="empty">Nema evidentiranih donacija za izabranu godinu.</div>')+'</div><p class="muted" style="text-align:center;margin-top:12px">Pritisni na donaciju za detalje i izmene.</p>');
+ modal('<h3>DONACIJE BLAGAJNE · '+financeYear+'</h3>'+((isAdmin||canManageFinance)?'<button class="btn" style="width:100%;margin:0 0 14px" onclick="openFinanceAddDonation()">＋ DODAJ DONACIJU</button>':'')+'<div class="finance-kpi"><small>UKUPNO DONACIJA</small><strong class="finance-positive">'+financeMoney(total)+'</strong></div><div class="finance-expense-list">'+(rows||'<div class="empty">Nema evidentiranih donacija za izabranu godinu.</div>')+'</div><p class="muted" style="text-align:center;margin-top:12px">Pritisni na donaciju za detalje i izmene.</p>');
 }
 function openFinanceAddDonation(){
- if(!isAdmin)return;
+ if(!canManageFinance)return;
  modal('<h3>DODAJ DONACIJU</h3><label>OPIS DONACIJE</label><textarea class="field" id="financeNewDonationDescription" rows="3" placeholder="Unesi opis donacije"></textarea><label>IZNOS DONACIJE (RSD)</label><input class="field" id="financeNewDonationAmount" type="number" min="1" step="1" inputmode="numeric" placeholder="Unesi iznos"><label>DONATOR (OPCIONO)</label><input class="field" id="financeNewDonationDonor" placeholder="Ime donatora"><div class="actions"><button class="btn" onclick="saveFinanceNewDonation()">SAČUVAJ DONACIJU</button><button class="btn secondary" onclick="openFinanceDonations()">OTKAŽI</button></div>');
 }
 async function saveFinanceNewDonation(){
- if(!isAdmin||!session)return;
+ if(!canManageFinance||!session)return;
  const description=$('financeNewDonationDescription')?.value.trim()||'';
  const amount=Number($('financeNewDonationAmount')?.value||0);
  const donor_name=$('financeNewDonationDonor')?.value.trim()||null;
@@ -838,10 +838,10 @@ function openFinanceDonationDetail(id){
  const t=financeTransactions.find(x=>x.id===id&&x.transaction_type==='donation');
  if(!t)return;
  const who=t.is_anonymous?'Anonimna donacija':(t.donor_name||'Nije navedeno');
- modal('<h3>DETALJI DONACIJE</h3><div class="formbox"><p><span class="muted">DATUM</span><br><b>'+esc(dateOnly(t.transaction_date))+'</b></p><p><span class="muted">OPIS DONACIJE</span><br><b>'+esc(t.description||'Donacija')+'</b></p><p><span class="muted">DONATOR</span><br><b>'+esc(who)+'</b></p><p><span class="muted">IZNOS</span><br><b class="finance-positive" style="font-size:22px">+'+financeMoney(t.amount)+'</b></p></div>'+(isAdmin?'<div class="actions"><button class="btn secondary" onclick="openFinanceEdit(\''+id+'\')">IZMENI</button><button class="btn danger" onclick="deleteFinanceDonation(\''+id+'\')">OBRIŠI</button></div>':''));
+ modal('<h3>DETALJI DONACIJE</h3><div class="formbox"><p><span class="muted">DATUM</span><br><b>'+esc(dateOnly(t.transaction_date))+'</b></p><p><span class="muted">OPIS DONACIJE</span><br><b>'+esc(t.description||'Donacija')+'</b></p><p><span class="muted">DONATOR</span><br><b>'+esc(who)+'</b></p><p><span class="muted">IZNOS</span><br><b class="finance-positive" style="font-size:22px">+'+financeMoney(t.amount)+'</b></p></div>'+((isAdmin||canManageFinance)?'<div class="actions"><button class="btn secondary" onclick="openFinanceEdit(\''+id+'\')">IZMENI</button><button class="btn danger" onclick="deleteFinanceDonation(\''+id+'\')">OBRIŠI</button></div>':''));
 }
 async function deleteFinanceDonation(id){
- if(!isAdmin)return;
+ if(!canManageFinance)return;
  if(!confirm('Da li sigurno želiš da obrišeš ovu donaciju? Brisanje će biti zabeleženo u istoriji izmena.'))return;
  const {error}=await db.from('club_finance_transactions').delete().eq('id',id);
  if(error){alert('Brisanje nije uspelo: '+error.message);return;}
@@ -850,12 +850,12 @@ async function deleteFinanceDonation(id){
  openFinanceDonations();
 }
 function openFinanceAddExpense(){
- if(!isAdmin)return;
+ if(!canManageFinance)return;
  const now=new Date(),today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
  modal('<h3>DODAJ TROŠAK</h3><label>OPIS TROŠKA</label><textarea class="field" id="financeNewExpenseDescription" rows="3" placeholder="Unesi opis troška"></textarea><label>IZNOS TROŠKA (RSD)</label><input class="field" id="financeNewExpenseAmount" type="number" min="1" step="1" inputmode="numeric" placeholder="Unesi iznos"><div class="actions"><button class="btn" onclick="saveFinanceNewExpense()">SAČUVAJ TROŠAK</button><button class="btn secondary" onclick="openFinanceExpenses()">OTKAŽI</button></div>');
 }
 async function saveFinanceNewExpense(){
- if(!isAdmin||!session)return;
+ if(!canManageFinance||!session)return;
  const description=$('financeNewExpenseDescription')?.value.trim()||'';
  const amount=Number($('financeNewExpenseAmount')?.value||0);
  if(!description){alert('Unesi opis troška.');return;}
@@ -871,10 +871,10 @@ function openFinanceExpenseDetail(id){
  const t=financeTransactions.find(x=>x.id===id&&x.transaction_type==='expense');
  if(!t)return;
  const details=[t.category,t.description].filter(Boolean).join(' · ');
- modal('<h3>DETALJI TROŠKA</h3><div class="formbox"><p><span class="muted">DATUM</span><br><b>'+esc(dateOnly(t.transaction_date))+'</b></p><p><span class="muted">OPIS / KATEGORIJA</span><br><b>'+esc(details||'Trošak kluba')+'</b></p><p><span class="muted">IZNOS</span><br><b class="finance-negative" style="font-size:22px">−'+financeMoney(t.amount)+'</b></p></div>'+(isAdmin?'<div class="actions"><button class="btn secondary" onclick="openFinanceEdit(\''+id+'\')">IZMENI</button><button class="btn danger" onclick="deleteFinanceExpense(\''+id+'\')">OBRIŠI</button></div>':''));
+ modal('<h3>DETALJI TROŠKA</h3><div class="formbox"><p><span class="muted">DATUM</span><br><b>'+esc(dateOnly(t.transaction_date))+'</b></p><p><span class="muted">OPIS / KATEGORIJA</span><br><b>'+esc(details||'Trošak kluba')+'</b></p><p><span class="muted">IZNOS</span><br><b class="finance-negative" style="font-size:22px">−'+financeMoney(t.amount)+'</b></p></div>'+((isAdmin||canManageFinance)?'<div class="actions"><button class="btn secondary" onclick="openFinanceEdit(\''+id+'\')">IZMENI</button><button class="btn danger" onclick="deleteFinanceExpense(\''+id+'\')">OBRIŠI</button></div>':''));
 }
 async function deleteFinanceExpense(id){
- if(!isAdmin)return;
+ if(!canManageFinance)return;
  if(!confirm('Da li sigurno želiš da obrišeš ovaj trošak? Brisanje će biti zabeleženo u istoriji izmena.'))return;
  const {error}=await db.from('club_finance_transactions').delete().eq('id',id);
  if(error){alert('Brisanje nije uspelo: '+error.message);return;}
@@ -896,7 +896,7 @@ function updateFinanceForm(){
  if(amount){if(type==='membership'){amount.value=String(period==='annual'?financeMonthlyFee*12:financeMonthlyFee);amount.readOnly=true;}else{amount.readOnly=false;}}
 }
 async function saveFinanceTransaction(){
- if(!isAdmin||!session){alert('Samo administrator može da evidentira stavke blagajne.');return;}
+ if(!canManageFinance||!session){alert('Samo administrator može da evidentira stavke blagajne.');return;}
  const type=$('financeType')?.value,transactionDate=$('financeDate')?.value,description=$('financeDescription')?.value?.trim()||'';
  const payload={transaction_type:type,transaction_date:transactionDate,description,amount:Number($('financeAmount')?.value||0)};
  if(!transactionDate||!payload.amount||payload.amount<=0){alert('Unesi ispravan datum i iznos.');return;}
@@ -926,7 +926,7 @@ async function saveFinanceTransaction(){
  await loadClubFinance();
 }
 function openFinanceEdit(id){
- if(!isAdmin)return;
+ if(!canManageFinance)return;
  const t=financeTransactions.find(x=>x.id===id);if(!t)return;
  const isMembership=t.transaction_type==='membership';
  const monthNames=['Jan.','Feb.','Mart.','Apr.','Maj.','Jun.','Jul.','Avg.','Sep.','Okt.','Nov.','Dec.'];
@@ -941,7 +941,7 @@ function openFinanceEdit(id){
  '<div class="actions"><button class="btn" onclick="saveFinanceEdit(\''+id+'\')">SAČUVAJ IZMENE</button><button class="btn secondary" onclick="closeModal()">OTKAŽI</button></div>');
 }
 async function saveFinanceEdit(id){
- if(!isAdmin)return;
+ if(!canManageFinance)return;
  const t=financeTransactions.find(x=>x.id===id);if(!t)return;
  const payload={transaction_date:$('financeEditDate').value,description:$('financeEditDescription').value.trim()};
  if(t.transaction_type!=='membership')payload.amount=Number($('financeEditAmount').value);
@@ -961,7 +961,7 @@ async function saveFinanceEdit(id){
  closeModal();await loadClubFinance();if(t.transaction_type==='expense')openFinanceExpenses();
 }
 async function deleteFinanceTransaction(id){
- if(!isAdmin)return;
+ if(!canManageFinance)return;
  if(!confirm('Da li sigurno želiš da obrišeš ovu stavku? Brisanje će ostati zabeleženo u istoriji izmena.'))return;
  const {error}=await db.from('club_finance_transactions').delete().eq('id',id);
  if(error){alert('Brisanje nije uspelo: '+error.message);return;}
@@ -993,7 +993,7 @@ function financeAuditItemDescription(x){
  return action+': '+subject+(amount?' · '+financeMoney(amount):'');
 }
 async function loadFinanceManageList(){
- if(!isAdmin)return;
+ if(!canManageFinance)return;
  const box=$('financeManageList');if(!box)return;
  const rows=financeYearRows().slice().sort((a,b)=>String(b.transaction_date).localeCompare(String(a.transaction_date)));
  box.innerHTML='<h4 class="finance-section-title">IZMENA I BRISANJE STAVKI</h4><div class="finance-scroll"><table class="finance-table"><thead><tr><th>DATUM</th><th>VRSTA</th><th>OPIS</th><th>IZMENE</th></tr></thead><tbody>'+
@@ -1008,7 +1008,7 @@ async function loadFinanceManageList(){
  '</tbody></table></div>';
 }
 async function loadFinanceAuditLog(){
- if(!isAdmin)return;
+ if(!canManageFinance)return;
  const box=$('financeAuditLog');if(!box)return;
  box.innerHTML='<div class="empty">Učitavanje istorije izmena…</div>';
  const {data,error}=await db.from('club_finance_audit_log').select('*').order('changed_at',{ascending:false}).limit(50);
@@ -1045,7 +1045,7 @@ function exportFinanceCsv(){
  const a=document.createElement('a');a.href=url;a.download='Carapani-blagajna-'+financeYear+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
-async function refresh(){const {data:{session:s}}=await db.auth.getSession();session=s;profile=null;isAdmin=false;canViewFinance=false;canPublishAnnouncements=false;if(session){const {data}=await db.from('profiles').select('*').eq('id',session.user.id).maybeSingle();profile=data;isAdmin=!!data?.is_admin;if(profile?.approved&&!isAdmin){const {data:financeAccess}=await db.from('club_finance_viewers').select('member_id').eq('member_id',session.user.id).maybeSingle();canViewFinance=!!financeAccess;}canPublishAnnouncements=canPublishClubEvents();}await updatePrivateUnreadBadge();
+async function refresh(){const {data:{session:s}}=await db.auth.getSession();session=s;profile=null;isAdmin=false;canViewFinance=false;canManageFinance=false;canPublishAnnouncements=false;if(session){const {data}=await db.from('profiles').select('*').eq('id',session.user.id).maybeSingle();profile=data;isAdmin=!!data?.is_admin;if(profile?.approved){if(isAdmin){canManageFinance=true;canViewFinance=true;}else{const [financeAccess,managerAccess]=await Promise.all([db.from('club_finance_viewers').select('member_id').eq('member_id',session.user.id).maybeSingle(),db.from('club_finance_managers').select('member_id').eq('member_id',session.user.id).maybeSingle()]);canViewFinance=!!financeAccess.data||!!managerAccess.data;canManageFinance=!!managerAccess.data;}}canPublishAnnouncements=canPublishClubEvents();}await updatePrivateUnreadBadge();
 $('authStatus').textContent=session?(profile?.approved?'ČLAN':'NA ČEKANJU'):'GOST';updateMainMenuOptions();const eventPublishButton=$('memberEventPublishButton');if(eventPublishButton)eventPublishButton.style.display=canPublishClubEvents()?'':'none';renderAccount();const allowed=applyMemberAccessGate();if(!allowed){showPage('account');return;}const feedPromise=renderHomeFeed();const notificationsPromise=loadClubNotifications();await Promise.all([feedPromise,notificationsPromise]);if($('announcementPublishControls'))$('announcementPublishControls').style.display=canPublishAnnouncements?'block':'none';if($('publisherAnnouncementForm'))$('publisherAnnouncementForm').style.display='none';if($('gallery')?.classList.contains('active'))await loadGallery();const requestedPage=new URLSearchParams(location.search).get('open');if(requestedPage==='chat')showPage('chat');else if(requestedPage==='messages')showPage('messages');else if(isAdmin&&requestedPage==='admin')showPage('admin');const requestedProfile=new URLSearchParams(location.search).get('profile');if(requestedProfile&&profile?.approved){await openMemberProfile(requestedProfile);const cleanUrl=new URL(location.href);cleanUrl.searchParams.delete('profile');history.replaceState({},'',cleanUrl);}}
 
 async function getPostVotes(type){
