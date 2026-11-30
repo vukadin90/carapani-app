@@ -130,7 +130,7 @@
 /* Keep the remove-member save action fixed at the bottom of the full-screen editor */
 .modalback.activity-roster-remove-mode #modalContent{display:flex;flex-direction:column;overflow:hidden}
 .modalback.activity-roster-remove-mode #modalContent>div[style*="max-height"]{flex:1;min-height:0;overflow-y:auto!important;overscroll-behavior:contain}
-.modalback.activity-roster-remove-mode #modalContent>button.btn{position:sticky;bottom:0;z-index:5;flex:0 0 auto;width:100%;min-height:52px;margin:10px 0 0;padding:14px;background:#d9272e;box-shadow:0 -12px 22px #15181c;border-radius:12px}
+.modalback.activity-roster-remove-mode #modalContent>button.btn{position:sticky;bottom:calc(env(safe-area-inset-bottom) + 18px);z-index:5;flex:0 0 auto;width:100%;min-height:52px;margin:10px 0 18px;padding:14px;background:#d9272e;box-shadow:0 -12px 22px #15181c;border-radius:12px}
 
 /* Hide the activity list's fixed add/remove controls while its full-screen editor is open */
 body:has(.modalback.activity-roster-fullscreen.show) .activity-roster-actions{display:none!important}
