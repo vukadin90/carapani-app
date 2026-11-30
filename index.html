@@ -1313,12 +1313,14 @@ async function loadActivityLog(){
  const el=$('activityLogContent');if(!el)return;
  if(!isAdmin){el.innerHTML='<div class="notice">Evidenciju aktivnosti mogu da vide samo administratori.</div>';return;}
  el.innerHTML='<div class="muted">Učitavanje evidencije…</div>';
- const [{data:members,error:membersError},{data:attendance,error:attendanceError}]=await Promise.all([
+ const [{data:members,error:membersError},{data:attendance,error:attendanceError},{data:roster,error:rosterError}]=await Promise.all([
   db.from('profiles').select('id,full_name,club_rank,created_at').eq('approved',true),
-  db.from('club_activity_attendance').select('user_id,activity_type')
+  db.from('club_activity_attendance').select('user_id,activity_type'),
+  db.from('club_activity_roster').select('user_id,is_included')
  ]);
- if(membersError||attendanceError){el.innerHTML='<div class="empty">Evidencija nije dostupna: '+esc(membersError?.message||attendanceError?.message||'Greška pri učitavanju')+'</div>';return;}
- const visible=(members||[]).filter(m=>!excludedFromActivityLog(m));
+ if(membersError||attendanceError||rosterError){el.innerHTML='<div class="empty">Evidencija nije dostupna: '+esc(membersError?.message||attendanceError?.message||rosterError?.message||'Greška pri učitavanju')+'</div>';return;}
+ const rosterMap=new Map((roster||[]).map(x=>[x.user_id,x.is_included]));
+ const visible=(members||[]).filter(m=>rosterMap.has(m.id)?rosterMap.get(m.id):!excludedFromActivityLog(m));
  const counts={};
  (attendance||[]).forEach(row=>{if(!counts[row.user_id])counts[row.user_id]={meeting:0,event:0,ride:0};if(counts[row.user_id][row.activity_type]!==undefined)counts[row.user_id][row.activity_type]++;});
  visible.sort((a,b)=>{
@@ -1326,8 +1328,35 @@ async function loadActivityLog(){
   const ta=ca.meeting+ca.event+ca.ride,tb=cb.meeting+cb.event+cb.ride;
   return tb-ta||(a.full_name||'').localeCompare(b.full_name||'','sr');
  });
- if(!visible.length){el.innerHTML='<div class="empty">Nema članova za prikaz.</div>';return;}
- el.innerHTML='<div style="margin-bottom:12px;color:#a4a8ad;font-size:12px">Izaberi člana da vidiš njegovu istoriju prisustva.</div>'+visible.map(m=>{const x=counts[m.id]||{meeting:0,event:0,ride:0};const total=x.meeting+x.event+x.ride;return '<button type="button" class="activity-member-row" onclick="openMemberActivityHistory(\''+esc(m.id)+'\')"><b>'+esc(m.full_name||'Član kluba')+'</b><span class="activity-member-total">'+total+'</span></button>';}).join('')+'<p class="muted" style="margin-top:14px">Ukupno prikazanih članova: '+visible.length+'. Broje se samo prisustva koja je administrator čekirao i sačuvao.</p>';
+ el.innerHTML='<div style="margin-bottom:12px;color:#a4a8ad;font-size:12px">Izaberi člana da vidiš njegovu istoriju prisustva.</div>'+(visible.length?visible.map(m=>{const x=counts[m.id]||{meeting:0,event:0,ride:0};const total=x.meeting+x.event+x.ride;return '<button type="button" class="activity-member-row" onclick="openMemberActivityHistory(\''+esc(m.id)+'\')"><b>'+esc(m.full_name||'Član kluba')+'</b><span class="activity-member-total">'+total+'</span></button>';}).join(''):'<div class="empty">Trenutno nema članova u evidenciji.</div>')+
+ '<p class="muted" style="margin-top:14px">Ukupno prikazanih članova: '+visible.length+'. Broje se samo prisustva koja je administrator čekirao i sačuvao.</p>'+
+ '<div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:18px;padding-top:16px;border-top:1px solid #343940"><button type="button" class="btn" onclick="openActivityRosterEditor(\'add\')">＋ DODAJ ČLANA</button><button type="button" class="btn secondary" onclick="openActivityRosterEditor(\'remove\')">－ UKLONI ČLANA</button></div>';
+}
+async function openActivityRosterEditor(mode){
+ if(!isAdmin){alert('Samo administrator može da menja evidenciju.');return;}
+ const [{data:members,error},{data:roster, error:rosterError}]=await Promise.all([
+  db.from('profiles').select('id,full_name,club_rank').eq('approved',true).order('full_name'),
+  db.from('club_activity_roster').select('user_id,is_included')
+ ]);
+ if(error||rosterError){alert('Ne mogu da učitam članove: '+(error?.message||rosterError?.message));return;}
+ const rosterMap=new Map((roster||[]).map(x=>[x.user_id,x.is_included]));
+ const included=(members||[]).filter(m=>rosterMap.has(m.id)?rosterMap.get(m.id):!excludedFromActivityLog(m));
+ const candidates=(members||[]).filter(m=>mode==='add'?!included.some(x=>x.id===m.id):included.some(x=>x.id===m.id));
+ const title=mode==='add'?'DODAJ ČLANA U EVIDENCIJU':'UKLONI ČLANA IZ EVIDENCIJE';
+ const description=mode==='add'?'Izaberi članove koje želiš da uključiš u evidenciju aktivnosti.':'Izaberi članove koje želiš da ukloniš iz evidencije aktivnosti.';
+ const list=candidates.length?candidates.map(m=>'<label style="display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #343940;border-radius:10px;margin:0 0 8px;background:#171a1e"><input class="activityRosterCheck" type="checkbox" value="'+esc(m.id)+'" style="width:19px;height:19px;accent-color:#d52d36"><span style="font-weight:700">'+esc(m.full_name||'Član kluba')+'</span><small style="margin-left:auto;color:#a4a8ad">'+esc(m.club_rank||'Član')+'</small></label>').join(''):'<div class="empty">'+(mode==='add'?'Svi odobreni članovi su već u evidenciji.':'Nema članova koji mogu da se uklone.')+'</div>';
+ modal('<button class="close" onclick="closeModal()">Zatvori ✕</button><h3>'+title+'</h3><p class="muted">'+description+'</p><div style="max-height:55vh;overflow:auto;margin:14px 0">'+list+'</div><button type="button" class="btn" style="width:100%" onclick="saveActivityRosterChanges(\''+mode+'\')" '+(!candidates.length?'disabled':'')+'>SAČUVAJ IZMENU</button>');
+}
+async function saveActivityRosterChanges(mode){
+ if(!isAdmin)return;
+ const selected=[...document.querySelectorAll('#modalContent .activityRosterCheck:checked')].map(x=>x.value);
+ if(!selected.length){alert('Prvo označi najmanje jednog člana.');return;}
+ const rows=selected.map(user_id=>({user_id,is_included:mode==='add',updated_at:new Date().toISOString(),updated_by:session?.user?.id||null}));
+ const {error}=await db.from('club_activity_roster').upsert(rows,{onConflict:'user_id'});
+ if(error){alert('Izmena nije sačuvana: '+error.message);return;}
+ closeModal();
+ await loadActivityLog();
+ alert(mode==='add'?'Član je dodat u evidenciju aktivnosti.':'Član je uklonjen iz evidencije aktivnosti.');
 }
 async function openMemberActivityHistory(userId){
  if(!isAdmin){alert('Samo administrator može da vidi istoriju aktivnosti.');return;}
