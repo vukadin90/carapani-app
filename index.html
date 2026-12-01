@@ -986,7 +986,7 @@ function openFinanceEdit(id){
  modal('<h3>IZMENA STAVKE BLAGAJNE</h3><p class="muted">'+esc(financeTypeName(t.transaction_type))+'</p>'+
  membershipFields+
  '<label>IZNOS (RSD)</label><input class="field" id="financeEditAmount" type="number" min="1" step="1" value="'+Number(t.amount)+'" '+(isMembership?'readonly':'')+'>'+
- '<label>DATUM</label>'+financeSerbianDateFields('financeEditDate',t.transaction_date)+''+esc(t.transaction_date)+'">'+
+ '<label>DATUM</label>'+financeSerbianDateFields('financeEditDate',t.transaction_date)+
  '<label>OPIS</label><textarea class="field" id="financeEditDescription" rows="3">'+esc(t.description||'')+'</textarea>'+
  (t.transaction_type==='donation'?'<label>DONATOR</label><input class="field" id="financeEditDonor" value="'+esc(t.donor_name||'')+'"><label><input type="checkbox" id="financeEditAnonymous" '+(t.is_anonymous?'checked':'')+'> Anonimna donacija</label>':'')+
  '<div class="actions"><button class="btn" onclick="saveFinanceEdit(\''+id+'\')">SAČUVAJ IZMENE</button><button class="btn secondary" onclick="closeModal()">OTKAŽI</button></div>');
