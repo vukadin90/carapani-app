@@ -14,7 +14,7 @@ alter table public.profiles
 
 alter table public.profiles
   add constraint profiles_club_rank_check
-  check (club_rank in ('Član kluba', 'Gost kluba', 'Pripravnik kluba', 'Prijatelj kluba', 'Podmladak kluba', 'Podrška kluba', 'Podpredsednik Chapter kluba', 'Potpresednik Chapter ISTOK'));
+  check (club_rank in ('Član kluba', 'Gost kluba', 'Pripravnik kluba', 'Prijatelj kluba', 'Podmladak kluba', 'Podrška kluba', 'Podrška ISTOK', 'Član Kluba ISTOK', 'Podpredsednik Chapter kluba', 'Potpresednik Chapter ISTOK'));
 
 create or replace function public.is_club_admin()
 returns boolean
