@@ -649,7 +649,7 @@ function openFinanceExpenses(){
  const expenses=financeYearRows().filter(t=>t.transaction_type==='expense').sort((a,b)=>String(b.transaction_date).localeCompare(String(a.transaction_date)));
  const total=expenses.reduce((sum,t)=>sum+Number(t.amount||0),0);
  const rows=expenses.map(t=>{
-  const details=[t.category,t.description].filter(Boolean).join(' · ');
+  const details=[t.category==='Ostalo'?null:t.category,t.description].filter(Boolean).join(' · ');
   return '<button type="button" class="finance-expense-item" onclick="openFinanceExpenseDetail(\''+t.id+'\')"><span class="finance-expense-date">'+esc(dateOnly(t.transaction_date))+'</span><span class="finance-expense-description">'+esc(details||'Trošak kluba')+'</span><strong class="finance-negative finance-expense-amount">−'+financeMoney(t.amount)+'</strong><span class="finance-expense-chevron">›</span></button>';
  }).join('');
  modal('<h3>TROŠKOVI BLAGAJNE · '+financeYear+'</h3>'+((isAdmin||canManageFinance)?'<button class="btn" style="width:100%;margin:0 0 14px" onclick="openFinanceAddExpense()">＋ DODAJ TROŠAK</button>':'')+'<div class="finance-kpi"><small>UKUPAN RASHOD</small><strong class="finance-negative">'+financeMoney(total)+'</strong></div><div class="finance-expense-list">'+(rows||'<div class="empty">Nema evidentiranih troškova za izabranu godinu.</div>')+'</div><p class="muted" style="text-align:center;margin-top:12px">Pritisni na trošak za detalje i izmene.</p>');
@@ -912,7 +912,7 @@ async function saveFinanceNewExpense(){
  if(!transaction_date){alert('Izaberi datum troška.');return;}
  if(!description){alert('Unesi opis troška.');return;}
  if(!Number.isFinite(amount)||amount<=0){alert('Unesi ispravan iznos troška.');return;}
- const {error}=await db.from('club_finance_transactions').insert({transaction_type:'expense',transaction_date,description,category:'Ostalo',amount});
+ const {error}=await db.from('club_finance_transactions').insert({transaction_type:'expense',transaction_date,description,amount});
  if(error){alert('Trošak nije sačuvan: '+error.message);return;}
  closeModal();
  await loadClubFinance();
@@ -921,7 +921,7 @@ async function saveFinanceNewExpense(){
 function openFinanceExpenseDetail(id){
  const t=financeTransactions.find(x=>x.id===id&&x.transaction_type==='expense');
  if(!t)return;
- const details=[t.category,t.description].filter(Boolean).join(' · ');
+ const details=[t.category==='Ostalo'?null:t.category,t.description].filter(Boolean).join(' · ');
  modal('<h3>DETALJI TROŠKA</h3><div class="formbox"><p><span class="muted">DATUM</span><br><b>'+esc(dateOnly(t.transaction_date))+'</b></p><p><span class="muted">OPIS / KATEGORIJA</span><br><b>'+esc(details||'Trošak kluba')+'</b></p><p><span class="muted">IZNOS</span><br><b class="finance-negative" style="font-size:22px">−'+financeMoney(t.amount)+'</b></p></div>'+((isAdmin||canManageFinance)?'<div class="actions"><button class="btn secondary" onclick="openFinanceEdit(\''+id+'\')">IZMENI</button><button class="btn danger" onclick="deleteFinanceExpense(\''+id+'\')">OBRIŠI</button></div>':''));
 }
 async function deleteFinanceExpense(id){
