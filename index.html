@@ -853,17 +853,28 @@ function openFinanceDonations(){
  }).join('');
  modal('<h3>DONACIJE BLAGAJNE · '+financeYear+'</h3>'+((isAdmin||canManageFinance)?'<button class="btn" style="width:100%;margin:0 0 14px" onclick="openFinanceAddDonation()">＋ DODAJ DONACIJU</button>':'')+'<div class="finance-kpi"><small>UKUPNO DONACIJA</small><strong class="finance-positive">'+financeMoney(total)+'</strong></div><div class="finance-expense-list">'+(rows||'<div class="empty">Nema evidentiranih donacija za izabranu godinu.</div>')+'</div><p class="muted" style="text-align:center;margin-top:12px">Pritisni na donaciju za detalje i izmene.</p>');
 }
+function financeSerbianDateFields(prefix,dateValue){
+ const parts=String(dateValue||'').split('-');const year=Number(parts[0])||new Date().getFullYear(),month=Number(parts[1])||new Date().getMonth()+1,day=Number(parts[2])||new Date().getDate();
+ const months=['januar','februar','mart','april','maj','jun','jul','avgust','septembar','oktobar','novembar','decembar'];
+ return '<div style="display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:8px"><div><label>DAN</label><select class="field" id="'+prefix+'Day">'+Array.from({length:31},(_,i)=>i+1).map(n=>'<option value="'+n+'" '+(n===day?'selected':'')+'>'+n+'</option>').join('')+'</select></div><div><label>MESEC</label><select class="field" id="'+prefix+'Month">'+months.map((m,i)=>'<option value="'+(i+1)+'" '+(i+1===month?'selected':'')+'>'+m+'</option>').join('')+'</select></div><div><label>GODINA</label><input class="field" id="'+prefix+'Year" type="number" min="2000" max="2200" value="'+year+'"></div></div>';
+}
+function financeSerbianDateValue(prefix){
+ const day=Number($(prefix+'Day')?.value),month=Number($(prefix+'Month')?.value),year=Number($(prefix+'Year')?.value);
+ if(!day||!month||!year||year<2000||year>2200)return '';
+ const date=new Date(Date.UTC(year,month-1,day));if(date.getUTCFullYear()!==year||date.getUTCMonth()!==month-1||date.getUTCDate()!==day)return '';
+ return year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+}
 function openFinanceAddDonation(){
  if(!canManageFinance)return;
  const now=new Date(),today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
- modal('<h3>DODAJ DONACIJU</h3><label>DATUM DONACIJE</label><input class="field" id="financeNewDonationDate" type="date" value="'+today+'"><label>OPIS DONACIJE</label><textarea class="field" id="financeNewDonationDescription" rows="3" placeholder="Unesi opis donacije"></textarea><label>IZNOS DONACIJE (RSD)</label><input class="field" id="financeNewDonationAmount" type="number" min="1" step="1" inputmode="numeric" placeholder="Unesi iznos"><label>DONATOR (OPCIONO)</label><input class="field" id="financeNewDonationDonor" placeholder="Ime donatora"><div class="actions"><button class="btn" onclick="saveFinanceNewDonation()">SAČUVAJ DONACIJU</button><button class="btn secondary" onclick="openFinanceDonations()">OTKAŽI</button></div>');
+ modal('<h3>DODAJ DONACIJU</h3><label>DATUM DONACIJE</label>'+financeSerbianDateFields('financeNewDonation',today)+'<label>OPIS DONACIJE</label><textarea class="field" id="financeNewDonationDescription" rows="3" placeholder="Unesi opis donacije"></textarea><label>IZNOS DONACIJE (RSD)</label><input class="field" id="financeNewDonationAmount" type="number" min="1" step="1" inputmode="numeric" placeholder="Unesi iznos"><label>DONATOR (OPCIONO)</label><input class="field" id="financeNewDonationDonor" placeholder="Ime donatora"><div class="actions"><button class="btn" onclick="saveFinanceNewDonation()">SAČUVAJ DONACIJU</button><button class="btn secondary" onclick="openFinanceDonations()">OTKAŽI</button></div>');
 }
 async function saveFinanceNewDonation(){
  if(!canManageFinance||!session)return;
  const description=$('financeNewDonationDescription')?.value.trim()||'';
  const amount=Number($('financeNewDonationAmount')?.value||0);
  const donor_name=$('financeNewDonationDonor')?.value.trim()||null;
- const transaction_date=$('financeNewDonationDate')?.value||'';
+ const transaction_date=financeSerbianDateValue('financeNewDonation');
  if(!transaction_date){alert('Izaberi datum donacije.');return;}
  if(!description){alert('Unesi opis donacije.');return;}
  if(!Number.isFinite(amount)||amount<=0){alert('Unesi ispravan iznos donacije.');return;}
@@ -891,13 +902,13 @@ async function deleteFinanceDonation(id){
 function openFinanceAddExpense(){
  if(!canManageFinance)return;
  const now=new Date(),today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
- modal('<h3>DODAJ TROŠAK</h3><label>DATUM TROŠKA</label><input class="field" id="financeNewExpenseDate" type="date" value="'+today+'"><label>OPIS TROŠKA</label><textarea class="field" id="financeNewExpenseDescription" rows="3" placeholder="Unesi opis troška"></textarea><label>IZNOS TROŠKA (RSD)</label><input class="field" id="financeNewExpenseAmount" type="number" min="1" step="1" inputmode="numeric" placeholder="Unesi iznos"><div class="actions"><button class="btn" onclick="saveFinanceNewExpense()">SAČUVAJ TROŠAK</button><button class="btn secondary" onclick="openFinanceExpenses()">OTKAŽI</button></div>');
+ modal('<h3>DODAJ TROŠAK</h3><label>DATUM TROŠKA</label>'+financeSerbianDateFields('financeNewExpense',today)+'<label>OPIS TROŠKA</label><textarea class="field" id="financeNewExpenseDescription" rows="3" placeholder="Unesi opis troška"></textarea><label>IZNOS TROŠKA (RSD)</label><input class="field" id="financeNewExpenseAmount" type="number" min="1" step="1" inputmode="numeric" placeholder="Unesi iznos"><div class="actions"><button class="btn" onclick="saveFinanceNewExpense()">SAČUVAJ TROŠAK</button><button class="btn secondary" onclick="openFinanceExpenses()">OTKAŽI</button></div>');
 }
 async function saveFinanceNewExpense(){
  if(!canManageFinance||!session)return;
  const description=$('financeNewExpenseDescription')?.value.trim()||'';
  const amount=Number($('financeNewExpenseAmount')?.value||0);
- const transaction_date=$('financeNewExpenseDate')?.value||'';
+ const transaction_date=financeSerbianDateValue('financeNewExpense');
  if(!transaction_date){alert('Izaberi datum troška.');return;}
  if(!description){alert('Unesi opis troška.');return;}
  if(!Number.isFinite(amount)||amount<=0){alert('Unesi ispravan iznos troška.');return;}
