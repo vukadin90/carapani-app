@@ -717,19 +717,33 @@ async function saveFinanceRoster(){
 }
 function updateFinanceExternalFee(year){const note=$('financeExternalFeeNote');if(note)note.textContent='Iznos za svaki označeni mesec: '+financeMoney(financeFeeForYear(year))+'.';}
 function openFinanceAddExternalMember(){
- if(!canManageFinance)return;
- modal('<h3>DODAJ ČLANA U BLAGAJNU</h3><p class="muted">Unesi ime i prezime osobe koja nije registrovana u aplikaciji. Član će biti dodat u evidenciju bez evidentirane članarine. Uplate možeš dodati naknadno klikom na njegovo ime.</p><label>IME I PREZIME</label><input class="field" id="financeExternalMemberName" type="text" maxlength="100" autocomplete="name" placeholder="Ime i prezime"><div class="actions"><button type="button" class="btn" onclick="saveFinanceExternalMember()">SAČUVAJ ČLANA</button><button type="button" class="btn secondary" onclick="closeModal()">OTKAŽI</button></div>');
+ if(!canManageFinance||!session){alert('Dodavanje članova u blagajnu je dozvoljeno samo administratoru i ovlašćenom korisniku blagajne. Osveži aplikaciju i pokušaj ponovo.');return;}
+ modal('<h3>DODAJ ČLANA U BLAGAJNU</h3><p class="muted">Unesi ime i prezime osobe koja nije registrovana u aplikaciji. Član će biti dodat u evidenciju bez evidentirane članarine. Uplate možeš dodati naknadno klikom na njegovo ime.</p><label>IME I PREZIME</label><input class="field" id="financeExternalMemberName" type="text" maxlength="100" autocomplete="name" placeholder="Ime i prezime"><div class="actions"><button type="button" class="btn" id="financeExternalSaveButton" onclick="saveFinanceExternalMember()">SAČUVAJ ČLANA</button><button type="button" class="btn secondary" onclick="closeModal()">OTKAŽI</button></div>');
 }
 async function saveFinanceExternalMember(){
- if(!canManageFinance||!session)return;
- const name=$('financeExternalMemberName')?.value?.trim().replace(/\s+/g,' ');
- if(!name){alert('Unesi ime člana.');return;}
- if(name.length<2){alert('Unesi ispravno ime i prezime.');return;}
- if(financeExternalMembers.some(m=>String(m.full_name||'').trim().toLowerCase()===name.toLowerCase())){alert('Ovaj član je već dodat u blagajnu.');return;}
- const {error}=await db.from('club_finance_external_members').insert({full_name:name,created_by:session.user.id});
- if(error){alert('Član nije dodat u blagajnu: '+error.message);return;}
- alert('Član '+name+' je dodat u evidenciju bez plaćenih meseci. Članarinu možeš evidentirati naknadno.');
- closeModal();await loadClubFinance();
+ const button=$('financeExternalSaveButton');
+ if(!canManageFinance){alert('Aplikacija trenutno ne prepoznaje dozvolu za dodavanje članova u blagajnu. Zatvori prozor, osveži aplikaciju i pokušaj ponovo.');return;}
+ if(!session?.user?.id){alert('Sesija je istekla. Prijavi se ponovo pa pokušaj da sačuvaš člana.');return;}
+ if(button?.disabled)return;
+ const input=$('financeExternalMemberName');
+ const name=String(input?.value||'').trim().replace(/\s+/g,' ');
+ if(!input){alert('Polje za ime nije pronađeno. Zatvori prozor, ponovo otvori unos i pokušaj ponovo.');return;}
+ if(!name){alert('Unesi ime člana.');input.focus();return;}
+ if(name.length<2){alert('Unesi ispravno ime i prezime.');input.focus();return;}
+ if(financeExternalMembers.some(m=>String(m.full_name||'').trim().toLocaleLowerCase('sr')===name.toLocaleLowerCase('sr'))){alert('Ovaj član je već dodat u blagajnu.');return;}
+ if(button){button.disabled=true;button.textContent='ČUVANJE…';}
+ try{
+  const {data:savedMember,error}=await db.from('club_finance_external_members').insert({full_name:name,created_by:session.user.id}).select('id,full_name').single();
+  if(error)throw error;
+  if(!savedMember?.id)throw new Error('Baza nije potvrdila da je član sačuvan.');
+  closeModal();
+  alert('Član '+savedMember.full_name+' je uspešno dodat u evidenciju bez plaćenih meseci. Članarinu možeš evidentirati naknadno.');
+  await loadClubFinance();
+ }catch(error){
+  console.error('Greška pri čuvanju člana blagajne:',error);
+  if(button){button.disabled=false;button.textContent='SAČUVAJ ČLANA';}
+  alert('Član nije dodat u blagajnu. Greška: '+(error?.message||String(error)||'Nepoznata greška'));
+ }
 }
 function openFinanceExternalMemberDues(encodedName){
  if(!canManageFinance)return;
