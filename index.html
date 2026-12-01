@@ -570,7 +570,7 @@ async function loadClubFinance(){
  financeTransactions=transactions.data||[];
  financeMembers=(members.data||[]).slice().sort((a,b)=>{const role=n=>{const x=String(n||'').trim().toLocaleLowerCase('sr-RS');if(x==='goran srećković')return 0;if(x==='vukadin vukadinović'||x==='vukadinovic vukadin')return 1;return 2;};return role(a.full_name)-role(b.full_name)||(new Date(a.created_at||0)-new Date(b.created_at||0));});
  financeRosterIds=(roster.data||[]).map(row=>row.member_id);
- financeExternalMembers=external.data||[];
+ financeExternalMembers=(external.data||[]).map((member,index)=>({...member,_financeOrder:index}));
  renderClubFinance();
 }
 function renderClubFinance(){
@@ -723,7 +723,7 @@ function openFinanceAddExternalMember(){
 }
 function openFinanceExternalMembersManager(){
  if(!canManageFinance){alert('Nemaš dozvolu za upravljanje dodatim članovima.');return;}
- const rows=financeExternalMembers.slice().sort((a,b)=>String(a.full_name||'').localeCompare(String(b.full_name||''),'sr')).map(member=>'<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #343941"><strong>'+esc(member.full_name)+'</strong><button type="button" class="btn danger" style="padding:7px 10px;white-space:nowrap" onclick="deleteFinanceExternalMember(\''+member.id+'\')">OBRIŠI</button></div>').join('');
+ const rows=financeExternalMembers.map(member=>'<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #343941"><strong>'+esc(member.full_name)+'</strong><button type="button" class="btn danger" style="padding:7px 10px;white-space:nowrap" onclick="deleteFinanceExternalMember(\''+member.id+'\')">OBRIŠI</button></div>').join('');
  modal('<div id="financeExternalMembersFullscreen"><h3>DODATI ČLANOVI BLAGAJNE</h3><p class="muted">Ovde možeš obrisati osobe koje su ručno dodate u blagajnu, a nemaju nalog u aplikaciji. Brisanjem se uklanjaju i njihove evidentirane članarine.</p><div class="finance-external-members-list">'+(rows||'<p class="empty">Nema dodatih članova.</p>')+'</div><div class="actions"><button type="button" class="btn secondary" onclick="closeModal()">ZATVORI</button></div></div>');
 }
 async function deleteFinanceExternalMember(memberId){
