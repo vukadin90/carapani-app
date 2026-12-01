@@ -249,7 +249,7 @@ function openMainMenuAction(action){
 }
 document.addEventListener('click',event=>{const panel=$('mainMenuPanel'),button=$('mainMenuButton');if(panel&&panel.style.display!=='none'&&!panel.contains(event.target)&&!button?.contains(event.target)){panel.style.display='none';button?.setAttribute('aria-expanded','false');}});
 function showPage(name){document.querySelectorAll('#homeNews .feed-description').forEach(description=>description.classList.add('is-collapsed'));document.querySelectorAll('#homeNews .feed-description-toggle').forEach(button=>button.textContent='Vidi ceo tekst');const allowed=applyMemberAccessGate();if(name==='finance'&&!isAdmin&&!canViewFinance){alert('Nemaš dozvolu za pregled blagajne.');name='home';}if((name==='meetings'||name==='activity-log')&&!isAdmin){alert('Ovu stranicu mogu da vide samo administratori.');name='home';}if(!allowed&&name!=='account'){name='account';}const appRoot=document.querySelector('.app');if(appRoot)appRoot.classList.toggle('activity-log-mode',name==='activity-log'&&isAdmin);const modalBack=$('modalBack');if(modalBack?.classList.contains('show')&&name!=='messages'){modalBack.classList.remove('show');privatePeerId=null;if(privateChannel){db.removeChannel(privateChannel);privateChannel=null;}}document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===name));document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));if(name==='finance')loadClubFinance();if(name==='account')renderAccount();if(name==='admin')renderAdmin();if(name==='members'&&allowed)loadMembers();if(name==='meetings'&&allowed){loadMeetings();if($('meetingForm'))$('meetingForm').style.display=isAdmin?'block':'none';}if(name==='activity-log'&&isAdmin)loadActivityLog();if(name==='chat'&&allowed)loadChatMessages();if(name==='messages'&&allowed)openPrivateInbox();window.scrollTo(0,0)}
-function modal(html,returnHome=false){const back=$('modalBack');back.classList.toggle('private-fullscreen',returnHome);back.classList.toggle('attendance-fullscreen',html.includes('id="attendanceEditor"'));back.classList.toggle('private-delete-confirm',html.includes('Da li želiš obrisati poruke?'));back.classList.toggle('member-profile-fullscreen',html.includes('member-profile-fullscreen-content'));back.classList.toggle('club-rank-modal',html.includes('club-rank-modal-content'));back.classList.toggle('finance-edit-fullscreen',html.includes('IZMENA STAVKE BLAGAJNE'));back.classList.toggle('finance-expenses-fullscreen',html.includes('TROŠKOVI BLAGAJNE'));back.classList.toggle('finance-expense-detail-modal',html.includes('DETALJI TROŠKA')||html.includes('DETALJI DONACIJE'));back.classList.toggle('finance-expense-add-modal',html.includes('DODAJ TROŠAK'));back.classList.toggle('finance-donation-add-modal',html.includes('id="financeNewDonationDescription"'));back.classList.toggle('finance-donations-fullscreen',html.includes('DONACIJE BLAGAJNE'));back.classList.toggle('finance-member-dues-modal',html.includes('ČLANARINA ·'));back.classList.toggle('finance-external-member-modal',html.includes('id="financeExternalMemberName"'));back.classList.toggle('finance-viewers-fullscreen',html.includes('class="financeViewerCheck"'));back.classList.toggle('finance-external-members-fullscreen',html.includes('id="financeExternalMembersFullscreen"'));back.classList.toggle('push-welcome',html.includes('id="pushWelcomeApprove"'));back.classList.toggle('admin-register-fullscreen',html.includes('id="adminMemberRegistrationForm"'));back.classList.toggle('activity-roster-fullscreen',html.includes('class="activityRosterCheck"'));back.classList.toggle('activity-roster-remove-mode',html.includes('UKLONI ČLANA IZ EVIDENCIJE'));back.querySelector('.modal').classList.toggle('private-conversation',html.includes('id="privateConversationMessages"'));$('modalContent').innerHTML=html;const closeButton=back.querySelector('.modal>.close');if(closeButton){closeButton.textContent=returnHome?'Zatvori':'Zatvori ✕';closeButton.onclick=returnHome?closePrivateMessagesToHome:null;}if(!back.dataset.closeHandler){back.addEventListener('click',event=>{if(event.target===back||event.target.closest('[data-modal-close="true"]')){event.preventDefault();back.classList.remove('show');}});back.dataset.closeHandler='1';}back.querySelectorAll('[data-modal-close="true"]').forEach(button=>{button.type='button';});back.classList.add('show')}
+function modal(html,returnHome=false){const back=$('modalBack');back.classList.toggle('private-fullscreen',returnHome);back.classList.toggle('attendance-fullscreen',html.includes('id="attendanceEditor"'));back.classList.toggle('private-delete-confirm',html.includes('Da li želiš obrisati poruke?'));back.classList.toggle('member-profile-fullscreen',html.includes('member-profile-fullscreen-content'));back.classList.toggle('club-rank-modal',html.includes('club-rank-modal-content'));back.classList.toggle('finance-edit-fullscreen',html.includes('IZMENA STAVKE BLAGAJNE'));back.classList.toggle('finance-expenses-fullscreen',html.includes('TROŠKOVI BLAGAJNE'));back.classList.toggle('finance-expense-detail-modal',html.includes('DETALJI TROŠKA')||html.includes('DETALJI DONACIJE'));back.classList.toggle('finance-expense-add-modal',html.includes('DODAJ TROŠAK'));back.classList.toggle('finance-donation-add-modal',html.includes('id="financeNewDonationDescription"'));back.classList.toggle('finance-donations-fullscreen',html.includes('DONACIJE BLAGAJNE'));back.classList.toggle('finance-member-dues-modal',html.includes('ČLANARINA ·'));back.classList.toggle('finance-external-member-modal',html.includes('id="financeExternalMemberName"'));back.classList.toggle('finance-viewers-fullscreen',html.includes('class="financeViewerCheck"'));back.classList.toggle('finance-external-members-fullscreen',html.includes('id="financeExternalMembersFullscreen"'));back.classList.toggle('push-welcome',html.includes('id="pushWelcomeApprove"'));back.classList.toggle('admin-register-fullscreen',html.includes('id="adminMemberRegistrationForm"'));back.classList.toggle('activity-roster-fullscreen',html.includes('class="activityRosterCheck"'));back.classList.toggle('activity-roster-remove-mode',html.includes('UKLONI ČLANA IZ EVIDENCIJE'));back.querySelector('.modal').classList.toggle('private-conversation',html.includes('id="privateConversationMessages"')||html.includes('id="groupConversationMessages"'));$('modalContent').innerHTML=html;const closeButton=back.querySelector('.modal>.close');if(closeButton){closeButton.textContent=returnHome?'Zatvori':'Zatvori ✕';closeButton.onclick=returnHome?closePrivateMessagesToHome:null;}if(!back.dataset.closeHandler){back.addEventListener('click',event=>{if(event.target===back||event.target.closest('[data-modal-close="true"]')){event.preventDefault();back.classList.remove('show');}});back.dataset.closeHandler='1';}back.querySelectorAll('[data-modal-close="true"]').forEach(button=>{button.type='button';});back.classList.add('show')}
 function closeModal(){$('modalBack').classList.remove('show')}
 function esc(v=''){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function date(v){if(!v)return 'Datum nije određen';return new Date(v).toLocaleString('sr-RS',{dateStyle:'medium',timeStyle:'short'})}
@@ -306,6 +306,8 @@ async function openPrivateInbox(){
  if(privateChannel)db.removeChannel(privateChannel);
  if(!session||!profile?.approved){alert('Privatne poruke su dostupne samo odobrenim članovima.');return;}
  const {data:people,error}=await db.from('profiles').select('id,full_name,avatar_url').eq('approved',true).neq('id',session.user.id).order('full_name');
+ const {data:groups,error:groupsError}=await db.from('private_chat_groups').select('id,name,created_at').order('created_at',{ascending:false});
+ if(groupsError){alert('Ne mogu da učitam grupne razgovore: '+groupsError.message);return;}
  if(error){alert('Ne mogu da učitam članove: '+error.message);return;}
  const [{data:messages,error:msgError},{data:hiddenRows,error:hiddenError}]=await Promise.all([
   db.from('private_messages').select('id,sender_id,recipient_id,message,created_at,read_at').or('sender_id.eq.'+session.user.id+',recipient_id.eq.'+session.user.id).order('created_at',{ascending:false}).limit(300),
@@ -328,7 +330,9 @@ async function openPrivateInbox(){
   const m=latest[p.id],count=(messages||[]).filter(x=>x.sender_id===p.id&&x.recipient_id===session.user.id&&!x.read_at&&(!hiddenAt[p.id]||new Date(x.created_at).getTime()>hiddenAt[p.id])).length;
   return '<div class="card" style="width:100%;display:flex;align-items:center;gap:8px;padding:8px"><button type="button" style="flex:1;min-width:0;display:flex;align-items:center;gap:10px;text-align:left;color:#fff;background:transparent;border:0;padding:0" onclick="openPrivateConversation(\''+p.id+'\',\''+name+'\')">'+(p.avatar_url?'<img src="'+esc(p.avatar_url)+'" style="width:42px;height:42px;border-radius:50%;object-fit:cover">':'<div class="avatar">'+esc((p.full_name||'?').slice(0,1).toUpperCase())+'</div>')+'<span style="flex:1;min-width:0"><b>'+esc(p.full_name||'Član kluba')+'</b><small class="muted" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(m.message||'')+'</small></span>'+(count?'<b style="color:#ff555b">'+count+'</b>':'')+'</button><button type="button" aria-label="Obriši razgovor" title="Obriši razgovor" onclick="deletePrivateConversation(\''+p.id+'\',\''+name+'\')" style="flex:0 0 34px;width:34px;height:34px;border:0;border-radius:0;background:transparent;color:#fff;font-size:28px;font-weight:400;line-height:1;cursor:pointer;padding:0">×</button></div>';
  }).join('');
- const inbox='<h3>PRIVATNE PORUKE</h3><section class="private-members-section"><div class="private-members-heading"><b>ČLANOVI</b><span>Prevuci ulevo za ostale članove</span></div><div class="private-members-strip">'+(memberCards||'<div class="muted">Trenutno nema drugih odobrenih članova.</div>')+'</div></section><div class="private-conversations-heading"><b>RAZGOVORI</b></div><div id="privateInboxList">'+(rows||'<div class="empty">Još nema aktivnih razgovora. Izaberi člana iznad i započni razgovor.</div>')+'</div>';
+ const groupRows=(groups||[]).map(g=>'<div class="card" style="display:flex;align-items:center;gap:9px;padding:11px;margin-bottom:8px"><button type="button" onclick="openPrivateChatGroup(\''+g.id+'\',\''+esc(g.name).replace(/'/g, '&#39;')+'\')" style="flex:1;min-width:0;text-align:left;background:transparent;border:0;color:#fff;padding:0"><b>👥 '+esc(g.name)+'</b><small class="muted" style="display:block">Privatna grupna prepiska</small></button>'+(isAdmin?'<button type="button" class="btn secondary" onclick="managePrivateChatGroup(\''+g.id+'\')">UREDI</button>':'')+'</div>').join('');
+ const groupSection='<section class="private-members-section"><div class="private-members-heading"><b>GRUPNI RAZGOVORI</b>'+(isAdmin?'<button class="btn" type="button" onclick="createPrivateChatGroup()">+ NOVA GRUPA</button>':'<span>Samo grupe u koje si dodat</span>')+'</div><div style="padding:0 12px">'+(groupRows||'<div class="empty">Nisi dodat ni u jednu grupu.</div>')+'</div></section>';
+ const inbox='<h3>PORUKE</h3>'+groupSection+'<section class="private-members-section"><div class="private-members-heading"><b>ČLANOVI</b><span>Prevuci ulevo za ostale članove</span></div><div class="private-members-strip">'+(memberCards||'<div class="muted">Trenutno nema drugih odobrenih članova.</div>')+'</div></section><div class="private-conversations-heading"><b>RAZGOVORI</b></div><div id="privateInboxList">'+(rows||'<div class="empty">Još nema aktivnih razgovora. Izaberi člana iznad i započni razgovor.</div>')+'</div>';
  modal(inbox,true);
 }
 let privateDeleteConfirmResolve=null;
@@ -394,6 +398,96 @@ async function sendPrivateMessage(){
   const currentButton=$('privateSendButton');
   if(currentButton){currentButton.disabled=false;currentButton.textContent='POŠALJI';}
  }
+}
+
+
+let privateGroupId=null,privateGroupName='';
+async function createPrivateChatGroup(){
+ if(!isAdmin||!session){alert('Samo administrator i predsednik mogu da kreiraju grupe.');return;}
+ const {data:people,error}=await db.from('profiles').select('id,full_name').eq('approved',true).order('full_name');
+ if(error){alert('Ne mogu da učitam članove: '+error.message);return;}
+ const checks=(people||[]).map(p=>'<label style="display:flex;align-items:center;gap:9px;padding:8px 2px;border-bottom:1px solid #30343a"><input class="groupMemberChoice" type="checkbox" value="'+p.id+'" '+(p.id===session.user.id?'checked':'')+' style="width:18px;height:18px;accent-color:#d9272e"><span>'+esc(p.full_name||'Član kluba')+'</span></label>').join('');
+ modal('<h3>NOVA GRUPA</h3><label for="privateGroupName">Naziv grupe</label><input id="privateGroupName" class="field" maxlength="80" placeholder="Npr. Upravni odbor"><p class="muted">Izaberi članove koji će imati pristup grupi.</p><div style="max-height:48vh;overflow:auto">'+checks+'</div><div class="actions"><button class="btn" onclick="saveNewPrivateChatGroup()">KREIRAJ GRUPU</button><button class="btn secondary" onclick="openPrivateInbox()">OTKAŽI</button></div>',true);
+}
+async function saveNewPrivateChatGroup(){
+ if(!isAdmin||!session)return;
+ const name=$('privateGroupName')?.value.trim();
+ const memberIds=[...document.querySelectorAll('.groupMemberChoice:checked')].map(x=>x.value);
+ if(!name||name.length<2){alert('Unesi naziv grupe (najmanje 2 karaktera).');return;}
+ if(!memberIds.includes(session.user.id))memberIds.push(session.user.id);
+ const {data:group,error}=await db.from('private_chat_groups').insert({name,created_by:session.user.id}).select('id').single();
+ if(error){alert('Grupa nije kreirana: '+error.message);return;}
+ const rows=memberIds.map(user_id=>({group_id:group.id,user_id,added_by:session.user.id}));
+ const {error:membersError}=await db.from('private_chat_group_members').insert(rows);
+ if(membersError){await db.from('private_chat_groups').delete().eq('id',group.id);alert('Članovi nisu dodati: '+membersError.message);return;}
+ alert('Grupa „'+name+'“ je uspešno kreirana.');
+ await openPrivateInbox();
+}
+async function managePrivateChatGroup(groupId){
+ if(!isAdmin||!session)return;
+ const [{data:group,error},{data:people,error:peopleError},{data:members,error:membersError}]=await Promise.all([
+  db.from('private_chat_groups').select('id,name').eq('id',groupId).single(),
+  db.from('profiles').select('id,full_name').eq('approved',true).order('full_name'),
+  db.from('private_chat_group_members').select('user_id').eq('group_id',groupId)
+ ]);
+ if(error||peopleError||membersError){alert('Ne mogu da učitam podešavanja grupe: '+(error||peopleError||membersError).message);return;}
+ const selected=new Set((members||[]).map(x=>x.user_id));
+ const checks=(people||[]).map(p=>'<label style="display:flex;align-items:center;gap:9px;padding:8px 2px;border-bottom:1px solid #30343a"><input class="groupMemberChoice" type="checkbox" value="'+p.id+'" '+(selected.has(p.id)?'checked':'')+' style="width:18px;height:18px;accent-color:#d9272e"><span>'+esc(p.full_name||'Član kluba')+'</span></label>').join('');
+ modal('<h3>UPRAVLJANJE GRUPOM</h3><label for="privateGroupName">Naziv grupe</label><input id="privateGroupName" class="field" maxlength="80" value="'+esc(group.name)+'"><p class="muted">Označeni članovi imaju pristup porukama u ovoj grupi.</p><div style="max-height:48vh;overflow:auto">'+checks+'</div><div class="actions"><button class="btn" onclick="savePrivateChatGroup(\''+groupId+'\')">SAČUVAJ IZMENE</button><button class="btn secondary" onclick="openPrivateInbox()">NAZAD</button><button class="btn danger" onclick="deletePrivateChatGroup(\''+groupId+'\')">OBRIŠI GRUPU</button></div>',true);
+}
+async function savePrivateChatGroup(groupId){
+ if(!isAdmin||!session)return;
+ const name=$('privateGroupName')?.value.trim();
+ let memberIds=[...document.querySelectorAll('.groupMemberChoice:checked')].map(x=>x.value);
+ if(!name||name.length<2){alert('Unesi naziv grupe (najmanje 2 karaktera).');return;}
+ if(!memberIds.length){alert('Grupa mora imati bar jednog člana.');return;}
+ const {error:updateError}=await db.from('private_chat_groups').update({name,updated_at:new Date().toISOString()}).eq('id',groupId);
+ if(updateError){alert('Naziv nije sačuvan: '+updateError.message);return;}
+ const {data:current,error:currentError}=await db.from('private_chat_group_members').select('user_id').eq('group_id',groupId);
+ if(currentError){alert('Ne mogu da učitam postojeće članove: '+currentError.message);return;}
+ const existing=new Set((current||[]).map(x=>x.user_id));
+ const add=memberIds.filter(id=>!existing.has(id)).map(user_id=>({group_id:groupId,user_id,added_by:session.user.id}));
+ const remove=[...existing].filter(id=>!memberIds.includes(id));
+ if(add.length){const {error}=await db.from('private_chat_group_members').insert(add);if(error){alert('Neki članovi nisu dodati: '+error.message);return;}}
+ if(remove.length){const {error}=await db.from('private_chat_group_members').delete().eq('group_id',groupId).in('user_id',remove);if(error){alert('Neki članovi nisu uklonjeni: '+error.message);return;}}
+ alert('Podešavanja grupe su sačuvana.');await openPrivateInbox();
+}
+async function deletePrivateChatGroup(groupId){
+ if(!isAdmin||!confirm('Da li sigurno želiš da obrišeš grupu i sve njene poruke?'))return;
+ const {error}=await db.from('private_chat_groups').delete().eq('id',groupId);
+ if(error){alert('Grupa nije obrisana: '+error.message);return;}
+ privateGroupId=null;privateGroupName='';await openPrivateInbox();
+}
+async function openPrivateChatGroup(groupId,groupName){
+ if(!session||!profile?.approved)return;
+ if(privateChannel){db.removeChannel(privateChannel);privateChannel=null;}
+ privatePeerId=null;privateGroupId=groupId;privateGroupName=groupName||'Grupa';
+ privateChannel=db.channel('private-group-'+groupId+'-'+session.user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'private_chat_group_messages',filter:'group_id=eq.'+groupId},()=>{if(privateGroupId===groupId)renderPrivateChatGroup();}).subscribe();
+ await renderPrivateChatGroup();
+}
+async function renderPrivateChatGroup(){
+ if(!privateGroupId||!session)return;
+ const [{data:rows,error},{data:members,error:membersError}]=await Promise.all([
+  db.from('private_chat_group_messages').select('id,sender_id,message,created_at').eq('group_id',privateGroupId).order('created_at',{ascending:true}).limit(300),
+  db.from('private_chat_group_members').select('user_id').eq('group_id',privateGroupId)
+ ]);
+ if(error||membersError){alert('Ne mogu da učitam grupu: '+(error||membersError).message);return;}
+ const memberIds=(members||[]).map(x=>x.user_id);
+ const {data:profiles}=await db.from('profiles').select('id,full_name').in('id',[...new Set((rows||[]).map(x=>x.sender_id))]);
+ const names={};(profiles||[]).forEach(p=>names[p.id]=p.full_name||'Član kluba');
+ const body=(rows||[]).map(m=>'<div class="private-chat-bubble '+(m.sender_id===session.user.id?'sent':'received')+'"><b style="font-size:11px">'+esc(names[m.sender_id]||'Član kluba')+'</b><div class="bubble-text">'+esc(m.message)+'</div><small class="bubble-time">'+date(m.created_at)+'</small></div>').join('')||'<div class="empty">Još nema poruka. Započni dogovor!</div>';
+ modal('<div class="private-chat-header"><button class="btn secondary" type="button" onclick="openPrivateInbox()">‹ Poruke</button><h3>'+esc(privateGroupName)+'</h3>'+(isAdmin?'<button class="btn secondary" type="button" onclick="managePrivateChatGroup(\''+privateGroupId+'\')">⚙</button>':'')+'</div><div class="muted" style="margin-bottom:8px">'+memberIds.length+' članova · Privatna grupa</div><div id="groupConversationMessages" class="private-chat-messages" style="flex:1;min-height:0;max-height:none;overflow-y:auto;margin-bottom:170px">'+body+'</div><div class="chat-composer"><textarea id="groupMessageInput" class="field" rows="2" maxlength="2000" placeholder="Napiši poruku grupi…"></textarea><button class="btn" id="groupSendButton" onclick="sendPrivateChatGroupMessage()">POŠALJI</button></div>',true);
+ const box=$('groupConversationMessages');if(box)box.scrollTop=box.scrollHeight;
+}
+let privateGroupMessageSending=false;
+async function sendPrivateChatGroupMessage(){
+ const input=$('groupMessageInput'),button=$('groupSendButton'),message=input?.value.trim();
+ if(privateGroupMessageSending||!message||!privateGroupId||!session||!profile?.approved)return;
+ privateGroupMessageSending=true;if(button){button.disabled=true;button.textContent='ŠALJEM…';}
+ const groupId=privateGroupId;
+ const {error}=await db.from('private_chat_group_messages').insert({group_id:groupId,sender_id:session.user.id,message});
+ if(error){alert('Poruka nije poslata: '+error.message);}else{if(input)input.value='';await renderPrivateChatGroup();}
+ privateGroupMessageSending=false;const current=$('groupSendButton');if(current){current.disabled=false;current.textContent='POŠALJI';}
 }
 
 let clubNotifications=[];
