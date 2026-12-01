@@ -847,7 +847,7 @@ function openFinanceDonations(){
  const donations=financeYearRows().filter(t=>t.transaction_type==='donation').sort((a,b)=>String(b.transaction_date).localeCompare(String(a.transaction_date)));
  const total=donations.reduce((sum,t)=>sum+Number(t.amount||0),0);
  const rows=donations.map(t=>{
-  const who=t.is_anonymous?'Anonimna donacija':(t.donor_name||'Donacija');
+  const who=t.is_anonymous?'Anonimna donacija':(t.donor_name||'');
   const details=[who,t.description].filter(Boolean).join(' · ');
   return '<button type="button" class="finance-expense-item" onclick="openFinanceDonationDetail(\''+t.id+'\')"><span class="finance-expense-date">'+esc(dateOnly(t.transaction_date))+'</span><span class="finance-expense-description">'+esc(details)+'</span><strong class="finance-positive finance-expense-amount">+'+financeMoney(t.amount)+'</strong><span class="finance-expense-chevron">›</span></button>';
  }).join('');
