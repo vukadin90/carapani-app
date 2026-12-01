@@ -505,8 +505,9 @@ async function showPrivateGroupMessageLikes(messageId){
  if(error){alert('Ne mogu da prikažem lajkove: '+error.message);return;}
  if(!likes?.length){alert('Još nema lajkova.');return;}
  const ids=[...new Set(likes.map(x=>x.user_id))];
- const {data:people}=await db.from('profiles').select('full_name').in('id',ids);
- alert('Poruku su lajkovali:\\n'+(people||[]).map(x=>x.full_name||'Član kluba').join('\\n'));
+ const {data:people,error:peopleError}=await db.from('profiles').select('full_name').in('id',ids);
+ if(peopleError){alert('Ne mogu da učitam imena članova: '+peopleError.message);return;}
+ alert((people||[]).map(x=>x.full_name||'Član kluba').join('\n'));
 }
 let privateGroupMessageSending=false;
 async function sendPrivateChatGroupMessage(){
