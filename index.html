@@ -560,8 +560,8 @@ async function loadClubFinance(){
   db.from('club_finance_settings').select('monthly_fee').eq('id',true).maybeSingle(),
   db.from('club_finance_transactions').select('*').order('transaction_date',{ascending:false}).limit(2000),
   db.from('profiles').select('id,full_name,avatar_url,created_at').eq('approved',true).order('created_at',{ascending:true}),
-  db.from('club_finance_roster').select('member_id'),
-  db.from('club_finance_external_members').select('id,full_name,created_at').order('created_at',{ascending:true})
+  db.from('club_finance_roster').select('member_id').eq('membership_year',Number(financeYear)),
+  db.from('club_finance_external_members').select('id,full_name,created_at,membership_year').eq('membership_year',Number(financeYear)).order('created_at',{ascending:true})
  ]);
  const setting=results[0],transactions=results[1],members=results[2],roster=results[3],external=results[4];
  const error=setting.error||transactions.error||members.error||roster.error||external.error;
@@ -707,11 +707,11 @@ async function saveFinanceRoster(){
  const toAdd=selected.filter(id=>!current.includes(id));
  const toRemove=current.filter(id=>!selected.includes(id));
  if(toAdd.length){
-  const {error}=await db.from('club_finance_roster').insert(toAdd.map(member_id=>({member_id,created_by:session.user.id})));
+  const {error}=await db.from('club_finance_roster').insert(toAdd.map(member_id=>({member_id,membership_year:Number(financeYear),created_by:session.user.id})));
   if(error){alert('Izbor članova nije sačuvan: '+error.message);return;}
  }
  if(toRemove.length){
-  const {error}=await db.from('club_finance_roster').delete().in('member_id',toRemove);
+  const {error}=await db.from('club_finance_roster').delete().eq('membership_year',Number(financeYear)).in('member_id',toRemove);
   if(error){alert('Izbor je delimično sačuvan, ali uklanjanje nije uspelo: '+error.message);await loadClubFinance();return;}
  }
  closeModal();await loadClubFinance();
@@ -733,9 +733,9 @@ async function deleteFinanceExternalMember(memberId){
  const name=String(member.full_name||'').trim();
  if(!confirm('Da li želiš da obrišeš člana '+name+' iz blagajne? Biće obrisane i sve evidentirane uplate članarine koje su vezane za ovo ime. Ova radnja se ne može poništiti.'))return;
  try{
-  const {error:paymentError}=await db.from('club_finance_transactions').delete().is('member_id',null).eq('transaction_type','membership').eq('member_name_snapshot',name);
+  const {error:paymentError}=await db.from('club_finance_transactions').delete().is('member_id',null).eq('transaction_type','membership').eq('membership_year',Number(financeYear)).eq('member_name_snapshot',name);
   if(paymentError)throw paymentError;
-  const {error:memberError}=await db.from('club_finance_external_members').delete().eq('id',memberId);
+  const {error:memberError}=await db.from('club_finance_external_members').delete().eq('id',memberId).eq('membership_year',Number(financeYear));
   if(memberError)throw memberError;
   alert('Član '+name+' i njegove evidentirane članarine su obrisani iz blagajne.');
   await loadClubFinance();
@@ -755,10 +755,10 @@ async function saveFinanceExternalMember(){
  if(!input){alert('Polje za ime nije pronađeno. Zatvori prozor, ponovo otvori unos i pokušaj ponovo.');return;}
  if(!name){alert('Unesi ime člana.');input.focus();return;}
  if(name.length<2){alert('Unesi ispravno ime i prezime.');input.focus();return;}
- if(financeExternalMembers.some(m=>String(m.full_name||'').trim().toLocaleLowerCase('sr')===name.toLocaleLowerCase('sr'))){alert('Ovaj član je već dodat u blagajnu.');return;}
+ if(financeExternalMembers.some(m=>Number(m.membership_year)===Number(financeYear)&&String(m.full_name||'').trim().toLocaleLowerCase('sr')===name.toLocaleLowerCase('sr'))){alert('Ovaj član je već dodat u blagajnu.');return;}
  if(button){button.disabled=true;button.textContent='ČUVANJE…';}
  try{
-  const {data:savedMember,error}=await db.from('club_finance_external_members').insert({full_name:name,created_by:session.user.id}).select('id,full_name').single();
+  const {data:savedMember,error}=await db.from('club_finance_external_members').insert({full_name:name,membership_year:Number(financeYear),created_by:session.user.id}).select('id,full_name').single();
   if(error)throw error;
   if(!savedMember?.id)throw new Error('Baza nije potvrdila da je član sačuvan.');
   closeModal();
