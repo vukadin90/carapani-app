@@ -183,7 +183,7 @@ const SUPABASE_KEY='sb_publishable_9GrOIhDzus7HQYGfTXpJqw_3GobgKaI';
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 let session=null, profile=null, isAdmin=false, canViewFinance=false, canManageFinance=false, canPublishAnnouncements=false;
 let editPostMode=null;
-let financeYear=new Date().getFullYear(),financeTransactions=[],financeMembers=[],financeRosterIds=[],financeMonthlyFee=1000;
+let financeYear=[2026,2027,2028].includes(new Date().getFullYear())?new Date().getFullYear():2026,financeTransactions=[],financeMembers=[],financeRosterIds=[],financeMonthlyFee=1000;
 const PUSH_VAPID_PUBLIC_KEY='BOlA_LxT67z8xE6S-tKuXswZ50ThqLXj_JYskySJO_hC2u7WbADlOJTxjQR5a54t5gh4gqC1l1TrgS8RRrHK8Oo';
 const $=id=>document.getElementById(id);
 
@@ -608,7 +608,7 @@ function renderClubFinance(){
  const duesRows=[...duesEntries,...externalDuesEntries].sort((a,b)=>b.paidCount-a.paidCount||a.name.localeCompare(b.name,'sr')).map(entry=>entry.html).join('');
  const externalDuesRows=externalDuesEntries.map(entry=>entry.html).join('');
  const unpaid=applicableMonths-paidMonths;
- const years=[];for(let y=currentYear-3;y<=currentYear+1;y++)years.push('<option value="'+y+'" '+(y===Number(financeYear)?'selected':'')+'>'+y+'</option>');
+ const years=[2026,2027,2028].map(y=>'<option value="'+y+'" '+(y===Number(financeYear)?'selected':'')+'>'+y+'</option>');
  const transactionRows=rows.slice().sort((a,b)=>String(b.transaction_date).localeCompare(String(a.transaction_date))).map(t=>{
   const member=financeMembers.find(m=>m.id===t.member_id);const memberName=member?.full_name||t.member_name_snapshot||'Član';
   let details=t.description||'';
@@ -882,7 +882,7 @@ async function deleteFinanceExpense(id){
  await loadClubFinance();
  openFinanceExpenses();
 }
-function changeFinanceYear(value){const year=Number(value);if(!Number.isInteger(year)||year<2000||year>2200)return;financeYear=year;renderClubFinance();}
+function changeFinanceYear(value){const year=Number(value);if(![2026,2027,2028].includes(year))return;financeYear=year;renderClubFinance();}
 function toggleFinanceEntry(){const box=$('financeEntryBox');if(!box)return;box.style.display=box.style.display==='none'?'block':'none';updateFinanceForm();}
 function updateFinanceForm(){
  const type=$('financeType')?.value||'membership';
