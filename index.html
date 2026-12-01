@@ -855,16 +855,18 @@ function openFinanceDonations(){
 }
 function openFinanceAddDonation(){
  if(!canManageFinance)return;
- modal('<h3>DODAJ DONACIJU</h3><label>OPIS DONACIJE</label><textarea class="field" id="financeNewDonationDescription" rows="3" placeholder="Unesi opis donacije"></textarea><label>IZNOS DONACIJE (RSD)</label><input class="field" id="financeNewDonationAmount" type="number" min="1" step="1" inputmode="numeric" placeholder="Unesi iznos"><label>DONATOR (OPCIONO)</label><input class="field" id="financeNewDonationDonor" placeholder="Ime donatora"><div class="actions"><button class="btn" onclick="saveFinanceNewDonation()">SAČUVAJ DONACIJU</button><button class="btn secondary" onclick="openFinanceDonations()">OTKAŽI</button></div>');
+ const now=new Date(),today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+ modal('<h3>DODAJ DONACIJU</h3><label>DATUM DONACIJE</label><input class="field" id="financeNewDonationDate" type="date" value="'+today+'"><label>OPIS DONACIJE</label><textarea class="field" id="financeNewDonationDescription" rows="3" placeholder="Unesi opis donacije"></textarea><label>IZNOS DONACIJE (RSD)</label><input class="field" id="financeNewDonationAmount" type="number" min="1" step="1" inputmode="numeric" placeholder="Unesi iznos"><label>DONATOR (OPCIONO)</label><input class="field" id="financeNewDonationDonor" placeholder="Ime donatora"><div class="actions"><button class="btn" onclick="saveFinanceNewDonation()">SAČUVAJ DONACIJU</button><button class="btn secondary" onclick="openFinanceDonations()">OTKAŽI</button></div>');
 }
 async function saveFinanceNewDonation(){
  if(!canManageFinance||!session)return;
  const description=$('financeNewDonationDescription')?.value.trim()||'';
  const amount=Number($('financeNewDonationAmount')?.value||0);
  const donor_name=$('financeNewDonationDonor')?.value.trim()||null;
+ const transaction_date=$('financeNewDonationDate')?.value||'';
+ if(!transaction_date){alert('Izaberi datum donacije.');return;}
  if(!description){alert('Unesi opis donacije.');return;}
  if(!Number.isFinite(amount)||amount<=0){alert('Unesi ispravan iznos donacije.');return;}
- const now=new Date(),transaction_date=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
  const {error}=await db.from('club_finance_transactions').insert({transaction_type:'donation',transaction_date,description,amount,donor_name,is_anonymous:false});
  if(error){alert('Donacija nije sačuvana: '+error.message);return;}
  closeModal();
@@ -889,15 +891,16 @@ async function deleteFinanceDonation(id){
 function openFinanceAddExpense(){
  if(!canManageFinance)return;
  const now=new Date(),today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
- modal('<h3>DODAJ TROŠAK</h3><label>OPIS TROŠKA</label><textarea class="field" id="financeNewExpenseDescription" rows="3" placeholder="Unesi opis troška"></textarea><label>IZNOS TROŠKA (RSD)</label><input class="field" id="financeNewExpenseAmount" type="number" min="1" step="1" inputmode="numeric" placeholder="Unesi iznos"><div class="actions"><button class="btn" onclick="saveFinanceNewExpense()">SAČUVAJ TROŠAK</button><button class="btn secondary" onclick="openFinanceExpenses()">OTKAŽI</button></div>');
+ modal('<h3>DODAJ TROŠAK</h3><label>DATUM TROŠKA</label><input class="field" id="financeNewExpenseDate" type="date" value="'+today+'"><label>OPIS TROŠKA</label><textarea class="field" id="financeNewExpenseDescription" rows="3" placeholder="Unesi opis troška"></textarea><label>IZNOS TROŠKA (RSD)</label><input class="field" id="financeNewExpenseAmount" type="number" min="1" step="1" inputmode="numeric" placeholder="Unesi iznos"><div class="actions"><button class="btn" onclick="saveFinanceNewExpense()">SAČUVAJ TROŠAK</button><button class="btn secondary" onclick="openFinanceExpenses()">OTKAŽI</button></div>');
 }
 async function saveFinanceNewExpense(){
  if(!canManageFinance||!session)return;
  const description=$('financeNewExpenseDescription')?.value.trim()||'';
  const amount=Number($('financeNewExpenseAmount')?.value||0);
+ const transaction_date=$('financeNewExpenseDate')?.value||'';
+ if(!transaction_date){alert('Izaberi datum troška.');return;}
  if(!description){alert('Unesi opis troška.');return;}
  if(!Number.isFinite(amount)||amount<=0){alert('Unesi ispravan iznos troška.');return;}
- const now=new Date(),transaction_date=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
  const {error}=await db.from('club_finance_transactions').insert({transaction_type:'expense',transaction_date,description,category:'Ostalo',amount});
  if(error){alert('Trošak nije sačuvan: '+error.message);return;}
  closeModal();
