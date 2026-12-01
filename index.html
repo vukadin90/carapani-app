@@ -183,7 +183,7 @@ const SUPABASE_KEY='sb_publishable_9GrOIhDzus7HQYGfTXpJqw_3GobgKaI';
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 let session=null, profile=null, isAdmin=false, canViewFinance=false, canManageFinance=false, canPublishAnnouncements=false;
 let editPostMode=null;
-let financeYear=[2026,2027,2028].includes(new Date().getFullYear())?new Date().getFullYear():2026,financeTransactions=[],financeMembers=[],financeRosterIds=[],financeMonthlyFee=1000;
+let financeYear=[2026,2027,2028].includes(new Date().getFullYear())?new Date().getFullYear():2026,financeTransactions=[],financeMembers=[],financeRosterIds=[],financeExternalMembers=[],financeMonthlyFee=1000;
 const PUSH_VAPID_PUBLIC_KEY='BOlA_LxT67z8xE6S-tKuXswZ50ThqLXj_JYskySJO_hC2u7WbADlOJTxjQR5a54t5gh4gqC1l1TrgS8RRrHK8Oo';
 const $=id=>document.getElementById(id);
 
@@ -559,15 +559,17 @@ async function loadClubFinance(){
   db.from('club_finance_settings').select('monthly_fee').eq('id',true).maybeSingle(),
   db.from('club_finance_transactions').select('*').order('transaction_date',{ascending:false}).limit(2000),
   db.from('profiles').select('id,full_name,avatar_url,created_at').eq('approved',true).order('full_name'),
-  db.from('club_finance_roster').select('member_id')
+  db.from('club_finance_roster').select('member_id'),
+  db.from('club_finance_external_members').select('id,full_name').order('full_name')
  ]);
- const setting=results[0],transactions=results[1],members=results[2],roster=results[3];
- const error=setting.error||transactions.error||members.error||roster.error;
+ const setting=results[0],transactions=results[1],members=results[2],roster=results[3],external=results[4];
+ const error=setting.error||transactions.error||members.error||roster.error||external.error;
  if(error){el.innerHTML='<div class="notice">Ne mogu da učitam blagajnu: '+esc(error.message)+'</div>';return;}
  financeMonthlyFee=financeFeeForYear(financeYear);
  financeTransactions=transactions.data||[];
  financeMembers=members.data||[];
  financeRosterIds=(roster.data||[]).map(row=>row.member_id);
+ financeExternalMembers=external.data||[];
  renderClubFinance();
 }
 function renderClubFinance(){
@@ -604,8 +606,9 @@ function renderClubFinance(){
   return {paidCount,name:m.full_name||'Član kluba',html:'<tr><td><button type="button" class="finance-member-name" onclick="openFinanceMemberDues(\''+m.id+'\')">'+memberPhoto+'<span>'+esc(m.full_name||'Član kluba')+'</span></button></td><td><div class="finance-months">'+cells+'</div></td><td>'+paidCount+'/12</td></tr>'};
  });
  const externalGroups={};
- rows.filter(t=>t.transaction_type==='membership'&&!t.member_id&&t.member_name_snapshot).forEach(t=>{const key=String(t.member_name_snapshot).trim().toLowerCase();if(!externalGroups[key])externalGroups[key]={name:t.member_name_snapshot,paid:new Set()};if(t.membership_period==='annual'){for(let month=1;month<=12;month++)externalGroups[key].paid.add(month);}else externalGroups[key].paid.add(Number(t.membership_month));});
- const externalDuesEntries=Object.values(externalGroups).map(group=>{const cells=monthNames.map((name,i)=>group.paid.has(i+1)?'<span class="finance-month paid" title="'+name+' – plaćeno">'+name+'</span>':'<span class="finance-month na" title="'+name+' – nije evidentirano">'+name+'</span>').join('');return {paidCount:group.paid.size,name:group.name,html:'<tr><td><button type="button" class="finance-member-name" onclick="openFinanceExternalMemberDues(\''+encodeURIComponent(group.name)+'\')">'+esc(group.name)+'</button> <small class="muted">(van aplikacije)</small></td><td><div class="finance-months">'+cells+'</div></td><td>'+group.paid.size+'/12</td></tr>'};});
+ financeExternalMembers.forEach(member=>{const key=String(member.full_name||'').trim().toLowerCase();if(key)externalGroups[key]={name:member.full_name,paid:new Set()};});
+ rows.filter(t=>t.transaction_type==='membership'&&!t.member_id&&t.member_name_snapshot).forEach(t=>{const key=String(t.member_name_snapshot).trim().toLowerCase();if(!externalGroups[key])externalGroups[key]={name:t.member_name_snapshot,paid:new Set()};if(t.membership_period==='annual'){for(let month=1;month<=12;month++)externalGroups[key].paid.add(month);}else if(Number(t.membership_month)>=1&&Number(t.membership_month)<=12)externalGroups[key].paid.add(Number(t.membership_month));});
+ const externalDuesEntries=Object.values(externalGroups).map(group=>{const cells=monthNames.map((name,i)=>group.paid.has(i+1)?'<span class="finance-month paid" title="'+name+' – plaćeno">'+name+'</span>':'<span class="finance-month na" title="'+name+' – nije evidentirano">'+name+'</span>').join('');return {paidCount:group.paid.size,name:group.name,html:'<tr><td><button type="button" class="finance-member-name" data-member="'+encodeURIComponent(group.name)+'" onclick="openFinanceExternalMemberDues(this.dataset.member)">'+esc(group.name)+'</button> <small class="muted">(van aplikacije)</small></td><td><div class="finance-months">'+cells+'</div></td><td>'+group.paid.size+'/12</td></tr>'};});
  const duesRows=[...duesEntries,...externalDuesEntries].sort((a,b)=>b.paidCount-a.paidCount||a.name.localeCompare(b.name,'sr')).map(entry=>entry.html).join('');
  const externalDuesRows=externalDuesEntries.map(entry=>entry.html).join('');
  const unpaid=applicableMonths-paidMonths;
@@ -715,24 +718,17 @@ async function saveFinanceRoster(){
 function updateFinanceExternalFee(year){const note=$('financeExternalFeeNote');if(note)note.textContent='Iznos za svaki označeni mesec: '+financeMoney(financeFeeForYear(year))+'.';}
 function openFinanceAddExternalMember(){
  if(!canManageFinance)return;
- const monthNames=['Jan.','Feb.','Mart.','Apr.','Maj.','Jun.','Jul.','Avg.','Sep.','Okt.','Nov.','Dec.'];
- const currentMonth=new Date().getMonth()+1;
- const checks=monthNames.map((name,i)=>'<label style="display:flex;align-items:center;gap:7px;padding:9px 7px;border:1px solid #3a3f46;border-radius:7px;background:#202328;font-size:13px"><input type="checkbox" class="financeExternalMonth" value="'+(i+1)+'" '+((i+1)===currentMonth?'checked':'')+' style="width:17px;height:17px;accent-color:#22a06b">'+name+'</label>').join('');
- modal('<h3>DODAJ ČLANA U BLAGAJNU</h3><p class="muted">Unesi ime i prezime osobe koja nije registrovana u aplikaciji.</p><label>IME I PREZIME</label><input class="field" id="financeExternalMemberName" type="text" maxlength="100" autocomplete="name" placeholder="Ime i prezime"><label>GODINA ČLANARINE</label><input class="field" id="financeExternalMemberYear" type="number" min="2000" max="2200" value="'+financeYear+'" onchange="updateFinanceExternalFee(this.value)"><label>MESEC(I) UPLATE</label><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 14px">'+checks+'</div><p class="muted" id="financeExternalFeeNote">Iznos za svaki označeni mesec: '+financeMoney(financeFeeForYear(financeYear))+'.</p><div class="actions"><button type="button" class="btn" onclick="saveFinanceExternalMember()">SAČUVAJ ČLANA</button><button type="button" class="btn secondary" onclick="closeModal()">OTKAŽI</button></div>');
+ modal('<h3>DODAJ ČLANA U BLAGAJNU</h3><p class="muted">Unesi ime i prezime osobe koja nije registrovana u aplikaciji. Član će biti dodat u evidenciju bez evidentirane članarine. Uplate možeš dodati naknadno klikom na njegovo ime.</p><label>IME I PREZIME</label><input class="field" id="financeExternalMemberName" type="text" maxlength="100" autocomplete="name" placeholder="Ime i prezime"><div class="actions"><button type="button" class="btn" onclick="saveFinanceExternalMember()">SAČUVAJ ČLANA</button><button type="button" class="btn secondary" onclick="closeModal()">OTKAŽI</button></div>');
 }
 async function saveFinanceExternalMember(){
  if(!canManageFinance||!session)return;
- const name=$('financeExternalMemberName')?.value?.trim().replace(/\\s+/g,' ');
- const year=Number($('financeExternalMemberYear')?.value);
- const months=[...document.querySelectorAll('.financeExternalMonth:checked')].map(el=>Number(el.value)).filter(m=>m>=1&&m<=12);
+ const name=$('financeExternalMemberName')?.value?.trim().replace(/\s+/g,' ');
  if(!name){alert('Unesi ime člana.');return;}
- if(!Number.isInteger(year)||year<2000||year>2200){alert('Unesi ispravnu godinu članarine.');return;}
- if(!months.length){alert('Izaberi najmanje jedan mesec.');return;}
- const now=new Date(),transaction_date=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
- const rows=months.map(month=>({transaction_type:'membership',transaction_date,description:'Mesečna članarina – '+financeMonthName(month)+' '+year,amount:financeFeeForYear(year),member_id:null,member_name_snapshot:name,membership_year:year,membership_month:month,membership_period:'monthly'}));
- const {error}=await db.from('club_finance_transactions').insert(rows);
+ if(name.length<2){alert('Unesi ispravno ime i prezime.');return;}
+ if(financeExternalMembers.some(m=>String(m.full_name||'').trim().toLowerCase()===name.toLowerCase())){alert('Ovaj član je već dodat u blagajnu.');return;}
+ const {error}=await db.from('club_finance_external_members').insert({full_name:name,created_by:session.user.id});
  if(error){alert('Član nije dodat u blagajnu: '+error.message);return;}
- alert('Član '+name+' je dodat u blagajnu za '+months.length+' meseci.');
+ alert('Član '+name+' je dodat u evidenciju bez plaćenih meseci. Članarinu možeš evidentirati naknadno.');
  closeModal();await loadClubFinance();
 }
 function openFinanceExternalMemberDues(encodedName){
