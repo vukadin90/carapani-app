@@ -1083,14 +1083,64 @@ async function clearFinanceAuditLog(){
 function exportFinanceCsv(){
  if(!session||!profile?.approved)return;
  const rows=financeYearRows();
- const values=[['Datum','Vrsta','Opis','Iznos RSD']];
- rows.forEach(t=>{
-  const member=financeMembers.find(m=>m.id===t.member_id);const memberName=member?.full_name||t.member_name_snapshot||'Član';
-  let desc=t.description||'';
-  if(t.transaction_type==='membership')desc=memberName+' – '+(t.membership_period==='annual'?'Godišnja članarina '+t.membership_year:financeMonthName(t.membership_month)+' '+t.membership_year);
-  if(t.transaction_type==='donation')desc=(t.is_anonymous?'Anonimna donacija':(t.donor_name||'Donacija'))+' '+desc;
-  values.push([t.transaction_date,financeTypeName(t.transaction_type),desc,(t.transaction_type==='expense'?-1:1)*Number(t.amount)]);
+ const monthNames=['Januar','Februar','Mart','April','Maj','Jun','Jul','Avgust','Septembar','Oktobar','Novembar','Decembar'];
+ const values=[];
+ const addSection=(title,headers,items,totalLabel,totalValue)=>{
+  values.push([title]);
+  values.push(headers);
+  items.forEach(item=>values.push(item));
+  if(totalLabel)values.push([totalLabel,'', '',totalValue]);
+  values.push([]);
+ };
+ // Evidencija članarina: samo članovi iz platnog spiska izabrane godine.
+ const memberRows=financeMembers
+  .filter(m=>financeRosterIds.includes(m.id))
+  .map(m=>{
+   const payments=rows.filter(t=>t.transaction_type==='membership'&&t.member_id===m.id);
+   const paid=new Set();
+   payments.forEach(t=>{
+    if(t.membership_period==='annual'){
+     for(let month=1;month<=12;month++)paid.add(month);
+    }else{
+     const month=Number(t.membership_month);
+     if(month>=1&&month<=12)paid.add(month);
+    }
+   });
+   return [m.full_name||'Član kluba',...monthNames.map((_,i)=>paid.has(i+1)?'✓':'') ,paid.size+'/12'];
+  });
+ // Članovi koji se vode van aplikacije, uz uplate sačuvane bez member_id.
+ const externalGroups=new Map();
+ financeExternalMembers.forEach(member=>{
+  const key=String(member.full_name||'').trim().toLocaleLowerCase('sr-RS');
+  if(key&&!externalGroups.has(key))externalGroups.set(key,{name:member.full_name,paid:new Set()});
  });
+ rows.filter(t=>t.transaction_type==='membership'&&!t.member_id&&t.member_name_snapshot).forEach(t=>{
+  const name=String(t.member_name_snapshot).trim(),key=name.toLocaleLowerCase('sr-RS');
+  if(!externalGroups.has(key))externalGroups.set(key,{name,paid:new Set()});
+  const group=externalGroups.get(key);
+  if(t.membership_period==='annual'){for(let month=1;month<=12;month++)group.paid.add(month);}
+  else {const month=Number(t.membership_month);if(month>=1&&month<=12)group.paid.add(month);}
+ });
+ externalGroups.forEach(group=>{
+  memberRows.push([group.name+' (van aplikacije)',...monthNames.map((_,i)=>group.paid.has(i+1)?'✓':'') ,group.paid.size+'/12']);
+ });
+ addSection('ČLANARINE – '+financeYear,['IME I PREZIME',...monthNames,'UKUPNO'],memberRows);
+ const donations=rows.filter(t=>t.transaction_type==='donation').slice().sort((a,b)=>String(a.transaction_date).localeCompare(String(b.transaction_date))).map(t=>[
+  dateOnly(t.transaction_date),
+  t.is_anonymous?'Anonimno':(t.donor_name||'Nije navedeno'),
+  t.description||'Donacija',
+  Number(t.amount||0)
+ ]);
+ const donationTotal=donations.reduce((sum,row)=>sum+Number(row[3]||0),0);
+ addSection('DONACIJE – '+financeYear,['DATUM','DONATOR','OPIS DONACIJE','IZNOS (RSD)'],donations,'UKUPNO DONACIJE (RSD)',donationTotal);
+ const expenses=rows.filter(t=>t.transaction_type==='expense').slice().sort((a,b)=>String(a.transaction_date).localeCompare(String(b.transaction_date))).map(t=>[
+  dateOnly(t.transaction_date),
+  t.category||'',
+  t.description||t.category||'Trošak kluba',
+  Number(t.amount||0)
+ ]);
+ const expenseTotal=expenses.reduce((sum,row)=>sum+Number(row[3]||0),0);
+ addSection('TROŠKOVI – '+financeYear,['DATUM','KATEGORIJA','OPIS TROŠKA','IZNOS (RSD)'],expenses,'UKUPNO TROŠKOVI (RSD)',expenseTotal);
  const csv='\uFEFF'+values.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');
  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));
  const a=document.createElement('a');a.href=url;a.download='Carapani-blagajna-'+financeYear+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
