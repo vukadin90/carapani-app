@@ -933,7 +933,7 @@ async function deleteFinanceExpense(id){
  await loadClubFinance();
  openFinanceExpenses();
 }
-function changeFinanceYear(value){const year=Number(value);if(![2026,2027,2028].includes(year))return;financeYear=year;financeMonthlyFee=financeFeeForYear(year);renderClubFinance();}
+async function changeFinanceYear(value){const year=Number(value);if(![2026,2027,2028].includes(year))return;if(year===Number(financeYear))return;financeYear=year;financeMonthlyFee=financeFeeForYear(year);await loadClubFinance();}
 function toggleFinanceEntry(){const box=$('financeEntryBox');if(!box)return;box.style.display=box.style.display==='none'?'block':'none';updateFinanceForm();}
 function updateFinanceForm(){
  const type=$('financeType')?.value||'membership';
