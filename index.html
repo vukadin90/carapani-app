@@ -1629,7 +1629,7 @@ async function openMemberActivityHistory(userId){
  el.innerHTML=`<div class="activity-history-card"><small>ISTORIJA AKTIVNOSTI ČLANA</small><h2 style="font:800 26px 'Barlow Condensed',sans-serif;margin:0">${esc(fullName)}</h2>
  <div style="text-align:left;margin-top:12px;padding-top:11px;border-top:1px solid #34383e">
  <div style="font-size:11px;color:#ff777c;font-weight:800;letter-spacing:.7px;margin-bottom:8px">ČLANSTVO U KLUBU</div><div style="font-size:16px;font-weight:800;margin:2px 0 9px">${esc(joinedLabel)}</div>
- <div style="font-size:16px;font-weight:900;margin-top:2px;color:${degreeColor}">${esc(degreeLabel)}</div></div></div>
+ <div style="font-size:16px;font-weight:900;margin-top:2px;color:${degreeColor}">${esc(degreeLabel.toLocaleUpperCase("sr-Latn-RS"))}</div></div></div>
  <div class="activity-history-grid">${card('event','DOGAĐAJI',counts.event)}${card('meeting','SASTANCI',counts.meeting)}${card('ride','MOTO TURE',counts.ride)}<div class="activity-history-card total"><small>UKUPNO PRISUSTAVA</small><strong>${total}</strong></div></div>
  <div style="margin-top:14px"><button type="button" class="btn" style="width:100%" onclick="openMemberClubDetailsEditor('${esc(userId)}',true)">✎ DODAJ / IZMENI PODATKE O ČLANSTVU</button></div>`;
  window.scrollTo(0,0);
