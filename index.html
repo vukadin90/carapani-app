@@ -1446,11 +1446,12 @@ async function renderHomeFeed(){
  if(!session||!profile?.approved){el.innerHTML='<div class="notice">Klupske objave su dostupne samo prijavljenim i odobrenim članovima kluba.</div>';return;}
  const renderToken=++homeFeedRenderToken;
  if(!el.children.length)el.innerHTML='<div class="empty">Učitavanje objava…</div>';
+ const safeQuery=(query,label)=>query.then(result=>result).catch(error=>({data:null,error:{message:label+': '+(error?.message||String(error))}}));
  const [ridesResult,eventsResult,newsResult,meetingsResult]=await Promise.all([
-  db.from('rides').select('id,user_id,title,description,start_location,end_location,ride_date,departure_time,departure_time_text,route_url,image_url,created_at').eq('is_approved',true).order('created_at',{ascending:false}).limit(30),
-  db.from('club_events').select('id,created_by,title,description,location,starts_at,event_time_text,image_url,created_at').order('created_at',{ascending:false}).limit(30),
-  db.from('club_announcements').select('id,title,description,location,starts_at,image_url,created_at').order('created_at',{ascending:false}).limit(30),
-  db.from('club_meetings').select('id,created_by,title,description,location,starts_at,event_time_text,image_url,created_at').order('created_at',{ascending:false}).limit(30)
+  safeQuery(db.from('rides').select('id,user_id,title,description,start_location,end_location,ride_date,departure_time,departure_time_text,route_url,image_url,created_at').eq('is_approved',true).order('created_at',{ascending:false}).limit(30),'Moto vožnje'),
+  safeQuery(db.from('club_events').select('id,created_by,title,description,location,starts_at,event_time_text,image_url,created_at').order('created_at',{ascending:false}).limit(30),'Događaji'),
+  safeQuery(db.from('club_announcements').select('id,title,description,location,starts_at,image_url,created_at').order('created_at',{ascending:false}).limit(30),'Obaveštenja'),
+  safeQuery(db.from('club_meetings').select('id,created_by,title,description,location,starts_at,event_time_text,image_url,created_at').order('created_at',{ascending:false}).limit(30),'Sastanci')
  ]);
  if(renderToken!==homeFeedRenderToken)return;
  const errors=[ridesResult.error,eventsResult.error,newsResult.error,meetingsResult.error].filter(Boolean);
@@ -1469,8 +1470,8 @@ async function renderHomeFeed(){
   el.querySelectorAll('.feed-description-wrap').forEach(wrapper=>{const description=wrapper.querySelector('.feed-description'),button=wrapper.querySelector('.feed-description-toggle');if(description&&button&&description.scrollHeight>description.clientHeight+2)button.style.display='inline-block';});
  };
  const [votesResult,profilesResult]=await Promise.all([
-  db.from('post_votes').select('post_type,post_id,user_id,choice,created_at').in('post_type',['ride','event','meeting']),
-  db.from('profiles').select('id,full_name,avatar_url').eq('approved',true)
+  safeQuery(db.from('post_votes').select('post_type,post_id,user_id,choice,created_at').in('post_type',['ride','event','meeting']),'Glasovi'),
+  safeQuery(db.from('profiles').select('id,full_name,avatar_url').eq('approved',true),'Profili članova')
  ]);
  if(votesResult.error)console.warn('Glasovi na početnoj strani nisu učitani:',votesResult.error.message);
  if(profilesResult.error)console.warn('Podaci o članovima na početnoj strani nisu učitani:',profilesResult.error.message);
