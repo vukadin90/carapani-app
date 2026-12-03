@@ -1626,7 +1626,7 @@ async function openMemberActivityHistory(userId){
  '<div class="activity-history-card"><small>ISTORIJA AKTIVNOSTI ČLANA</small><h2 style="font:800 26px \'Barlow Condensed\',sans-serif;margin:0">'+esc(fullName)+'</h2></div>'+
  '<div class="activity-history-card" style="margin-bottom:12px"><small>ČLANSTVO U KLUBU</small>'+
  '<div style="display:grid;grid-template-columns:1fr;gap:12px;margin-top:12px">'+
- '<div><label for="memberClubJoinedAt" style="display:block;color:#a4a8ad;font-size:12px;margin-bottom:7px">MESEC I GODINA DOLASKA U KLUB</label><input id="memberClubJoinedAt" class="field" type="month" value="'+esc(joinedAt?joinedAt.slice(0,7):'')+'" style="width:100%;margin:0"></div>'+
+ '<div><label style="display:block;color:#a4a8ad;font-size:12px;margin-bottom:7px">MESEC I GODINA DOLASKA U KLUB</label><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><select id="memberClubJoinedMonth" class="field" style="width:100%;margin:0"><option value="">Izaberi mesec</option>'+['Januar','Februar','Mart','April','Maj','Jun','Jul','Avgust','Septembar','Oktobar','Novembar','Decembar'].map((name,index)=>'<option value="'+String(index+1).padStart(2,'0')+'" '+(joinedAt&&joinedAt.slice(5,7)===String(index+1).padStart(2,'0')?'selected':'')+'>'+name+'</option>').join('')+'</select><select id="memberClubJoinedYear" class="field" style="width:100%;margin:0"><option value="">Izaberi godinu</option>'+Array.from({length:new Date().getFullYear()-1949},(_,index)=>new Date().getFullYear()-index).map(year=>'<option value="'+year+'" '+(joinedAt&&joinedAt.slice(0,4)===String(year)?'selected':'')+'>'+year+'</option>').join('')+'</select></div></div>'+
  '<div><label for="memberClubDegree" style="display:block;color:#a4a8ad;font-size:12px;margin-bottom:7px">STEPEN ČLANSTVA</label><select id="memberClubDegree" class="field" style="width:100%;margin:0"><option value="">Nije određeno</option><option value="Prvi stepen" '+(degree==='Prvi stepen'?'selected':'')+'>PRVI STEPEN</option><option value="Drugi stepen" '+(degree==='Drugi stepen'?'selected':'')+'>DRUGI STEPEN</option><option value="Pune boje" '+(degree==='Pune boje'?'selected':'')+'>PUNE BOJE</option></select></div>'+
  '<button type="button" class="btn" style="width:100%" onclick="saveMemberClubDetails(\''+esc(userId)+'\')">SAČUVAJ PODATKE O ČLANSTVU</button></div></div>'+
  '<div class="activity-history-grid">'+card('event','DOGAĐAJI',counts.event)+card('meeting','SASTANCI',counts.meeting)+card('ride','MOTO TURE',counts.ride)+'<div class="activity-history-card total"><small>UKUPNO PRISUSTAVA</small><strong>'+total+'</strong></div></div>';
@@ -1634,8 +1634,9 @@ async function openMemberActivityHistory(userId){
 }
 async function saveMemberClubDetails(userId){
  if(!isAdmin){alert('Samo administrator može da menja podatke o članstvu.');return;}
- const joinedMonth=$('memberClubJoinedAt')?.value||null;
- const joinedAt=joinedMonth?joinedMonth+'-01':null;
+ const joinedMonth=$('memberClubJoinedMonth')?.value||'';
+ const joinedYear=$('memberClubJoinedYear')?.value||'';
+ const joinedAt=joinedMonth&&joinedYear?joinedYear+'-'+joinedMonth+'-01':null;
  const degree=$('memberClubDegree')?.value||null;
  const {error}=await db.from('club_member_details').upsert({
   user_id:userId,
