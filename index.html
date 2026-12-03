@@ -250,6 +250,41 @@ function openMainMenuAction(action){
 }
 document.addEventListener('click',event=>{const panel=$('mainMenuPanel'),button=$('mainMenuButton');if(panel&&panel.style.display!=='none'&&!panel.contains(event.target)&&!button?.contains(event.target)){panel.style.display='none';button?.setAttribute('aria-expanded','false');}});
 function showPage(name){document.querySelectorAll('#homeNews .feed-description').forEach(description=>description.classList.add('is-collapsed'));document.querySelectorAll('#homeNews .feed-description-toggle').forEach(button=>button.textContent='Vidi ceo tekst');const allowed=applyMemberAccessGate();if(name==='finance'&&!isAdmin&&!canViewFinance){alert('Nemaš dozvolu za pregled blagajne.');name='home';}if(name==='meetings'&&!isAdmin){alert('Ovu stranicu mogu da vide samo administratori.');name='home';}if(!allowed&&name!=='account'){name='account';}const appRoot=document.querySelector('.app');if(appRoot)appRoot.classList.toggle('activity-log-mode',name==='activity-log');const modalBack=$('modalBack');if(modalBack?.classList.contains('show')&&name!=='messages'){modalBack.classList.remove('show');privatePeerId=null;if(privateChannel){db.removeChannel(privateChannel);privateChannel=null;}}document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===name));document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));if(name==='finance')loadClubFinance();if(name==='account')renderAccount();if(name==='admin')renderAdmin();if(name==='members'&&allowed)loadMembers();if(name==='meetings'&&allowed){loadMeetings();if($('meetingForm'))$('meetingForm').style.display=isAdmin?'block':'none';}if(name==='activity-log')loadActivityLog();if(name==='chat'&&allowed)loadChatMessages();if(name==='messages'&&allowed)openPrivateInbox();window.scrollTo(0,0)}
+async function loadMembers(){
+ const el=$('membersList');
+ const rankButton=$('manageClubRanksButton');
+ if(!el)return;
+ if(!session||!profile?.approved){
+  el.innerHTML='<div class="empty">Prijavite se kao odobren član da biste videli spisak članova.</div>';
+  if(rankButton)rankButton.style.display='none';
+  return;
+ }
+ if(rankButton)rankButton.style.display=isAdmin?'':'none';
+ el.innerHTML='<div class="muted" style="text-align:center;padding:18px">Učitavanje članova…</div>';
+ try{
+  const {data:members,error}=await db.from('profiles')
+   .select('id,full_name,avatar_url,club_rank')
+   .eq('approved',true)
+   .order('full_name',{ascending:true});
+  if(error)throw error;
+  if(!members?.length){
+   el.innerHTML='<div class="empty">Trenutno nema odobrenih članova.</div>';
+   return;
+  }
+  el.className='';
+  el.innerHTML='<div style="display:grid;gap:9px">'+members.map(member=>{
+   const name=member.full_name||'Član kluba';
+   const avatar=member.avatar_url
+    ? '<img src="'+esc(member.avatar_url)+'" alt="Profilna fotografija člana" loading="lazy" style="width:54px;height:54px;flex:0 0 54px;border-radius:50%;object-fit:cover;border:2px solid #343940">'
+    : '<div class="avatar" style="width:54px;height:54px;flex:0 0 54px;font-size:19px">'+esc(name.slice(0,1).toUpperCase())+'</div>';
+   const rank=member.club_rank||'Član kluba';
+   return '<button type="button" class="card member" onclick="openMemberProfile(\''+esc(member.id)+'\')" style="width:100%;text-align:left;color:inherit;padding:12px;margin:0;border:1px solid #30343a;background:#141619;border-radius:12px;cursor:pointer">'+avatar+'<span style="min-width:0;flex:1"><b style="display:block;font-size:14px">'+esc(name)+'</b><small class="muted" style="display:block;margin-top:4px">'+esc(rank)+'</small></span><span aria-hidden="true" style="color:#858b93;font-size:22px">›</span></button>';
+  }).join('')+'</div><p class="muted" style="text-align:center;margin-top:12px">Ukupno članova: '+members.length+'</p>';
+ }catch(error){
+  console.error('Greška pri učitavanju članova:',error);
+  el.innerHTML='<div class="empty">Ne mogu da učitam spisak članova: '+esc(error?.message||'Nepoznata greška')+'</div>';
+ }
+}
 function modal(html,returnHome=false){const back=$('modalBack');back.classList.toggle('private-fullscreen',returnHome);back.classList.toggle('attendance-fullscreen',html.includes('id="attendanceEditor"'));back.classList.toggle('private-delete-confirm',html.includes('Da li želiš obrisati poruke?'));back.classList.toggle('member-profile-fullscreen',html.includes('member-profile-fullscreen-content'));back.classList.toggle('club-rank-modal',html.includes('club-rank-modal-content'));back.classList.toggle('finance-edit-fullscreen',html.includes('IZMENA STAVKE BLAGAJNE'));back.classList.toggle('finance-expenses-fullscreen',html.includes('TROŠKOVI BLAGAJNE'));back.classList.toggle('finance-expense-detail-modal',html.includes('DETALJI TROŠKA')||html.includes('DETALJI DONACIJE'));back.classList.toggle('finance-expense-add-modal',html.includes('DODAJ TROŠAK'));back.classList.toggle('finance-donation-add-modal',html.includes('id="financeNewDonationDescription"'));back.classList.toggle('finance-donations-fullscreen',html.includes('DONACIJE BLAGAJNE'));back.classList.toggle('finance-member-dues-modal',html.includes('ČLANARINA ·'));back.classList.toggle('finance-external-member-modal',html.includes('id="financeExternalMemberName"'));back.classList.toggle('finance-viewers-fullscreen',html.includes('class="financeViewerCheck"'));back.classList.toggle('finance-external-members-fullscreen',html.includes('id="financeExternalMembersFullscreen"'));back.classList.toggle('push-welcome',html.includes('id="pushWelcomeApprove"'));back.classList.toggle('group-likers-modal',html.includes('class="group-likers-list"'));back.classList.toggle('admin-register-fullscreen',html.includes('id="adminMemberRegistrationForm"'));back.classList.toggle('activity-roster-fullscreen',html.includes('class="activityRosterCheck"'));back.classList.toggle('activity-roster-remove-mode',html.includes('UKLONI ČLANA IZ EVIDENCIJE'));back.querySelector('.modal').classList.toggle('private-conversation',html.includes('id="privateConversationMessages"')||html.includes('id="groupConversationMessages"'));$('modalContent').innerHTML=html;const closeButton=back.querySelector('.modal>.close');if(closeButton){closeButton.textContent=html.includes('class="group-likers-list"')?'✕':(returnHome?'Zatvori':'Zatvori ✕');closeButton.onclick=returnHome?closePrivateMessagesToHome:null;}if(!back.dataset.closeHandler){back.addEventListener('click',event=>{if(event.target===back||event.target.closest('[data-modal-close="true"]')){event.preventDefault();back.classList.remove('show');}});back.dataset.closeHandler='1';}back.querySelectorAll('[data-modal-close="true"]').forEach(button=>{button.type='button';});back.classList.add('show')}
 function closeModal(){$('modalBack').classList.remove('show')}
 function esc(v=''){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
