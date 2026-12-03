@@ -1614,7 +1614,7 @@ async function openMemberActivityHistory(userId){
  const [{data,error},{data:member,error:memberError},{data:details,error:detailsError}]=await Promise.all([
   db.from('club_activity_attendance').select('activity_type,activity_id,created_at').eq('user_id',userId),
   db.from('profiles').select('full_name').eq('id',userId).maybeSingle(),
-  db.from('club_member_details').select('joined_at,member_degree').eq('user_id',userId).maybeSingle()
+  db.from('club_member_details').select('joined_at,member_degree,degree_started_text').eq('user_id',userId).maybeSingle()
  ]);
  const fullName=member?.full_name||'Član kluba';
  if(error||memberError||detailsError){alert('Ne mogu da učitam podatke člana: '+(error?.message||memberError?.message||detailsError?.message));return;}
@@ -1627,8 +1627,9 @@ async function openMemberActivityHistory(userId){
  const months=['Januar','Februar','Mart','April','Maj','Jun','Jul','Avgust','Septembar','Oktobar','Novembar','Decembar'];
  const joinedLabel=joinedAt?((months[Number(joinedAt.slice(5,7))-1]||'')+' '+joinedAt.slice(0,4)):'';
  const degreeLabel=details?.member_degree||'';
+ const degreeStartedText=details?.degree_started_text||'';
  const degreeColor=degreeLabel.toLowerCase()==='prvi stepen'?'#f59e0b':degreeLabel.toLowerCase()==='drugi stepen'?'#3b82f6':degreeLabel.toLowerCase()==='pune boje'?'#22c55e':'#a4a8ad';
- const memberInfoHtml=(joinedLabel||degreeLabel)?'<div style="text-align:left;margin-top:12px;padding-top:11px;border-top:1px solid #34383e">'+(joinedLabel?'<div style="font-size:16px;font-weight:800;margin:2px 0 9px">'+esc(joinedLabel)+'</div>':'')+(degreeLabel?'<div style="font-size:16px;font-weight:900;margin-top:2px;color:'+degreeColor+'">'+esc(degreeLabel.toLocaleUpperCase("sr-Latn-RS"))+'</div>':'')+'</div>':'';
+ const memberInfoHtml=(joinedLabel||degreeLabel||degreeStartedText)?'<div style="text-align:left;margin-top:12px;padding-top:11px;border-top:1px solid #34383e">'+(joinedLabel?'<div style="font-size:16px;font-weight:800;margin:2px 0 9px">'+esc(joinedLabel)+'</div>':'')+(degreeLabel?'<div style="font-size:16px;font-weight:900;margin-top:2px;color:'+degreeColor+'">'+esc(degreeLabel.toLocaleUpperCase("sr-Latn-RS"))+'</div>':'')+(degreeStartedText?'<div style="font-size:14px;font-weight:700;color:#c5c7cb;margin-top:6px">'+esc(degreeStartedText)+'</div>':'')+'</div>':'';
  el.innerHTML=`<div class="activity-history-card"><small>ISTORIJA AKTIVNOSTI ČLANA</small><h2 style="font:800 26px 'Barlow Condensed',sans-serif;margin:0">${esc(fullName)}</h2>${memberInfoHtml}</div>
  <div class="activity-history-grid">${card('event','DOGAĐAJI',counts.event)}${card('meeting','SASTANCI',counts.meeting)}${card('ride','MOTO TURE',counts.ride)}<div class="activity-history-card total"><small>UKUPNO PRISUSTAVA</small><strong>${total}</strong></div></div>
  <div style="margin-top:14px"><button type="button" class="btn" style="width:100%" onclick="openMemberClubDetailsEditor('${esc(userId)}',true)">✎ DODAJ / IZMENI PODATKE O ČLANSTVU</button></div>`;
@@ -1669,13 +1670,12 @@ async function openMemberProfile(userId){
 }
 async function openMemberClubDetailsEditor(userId,returnToActivity=false){
  if(!isAdmin){alert('Samo administrator može da menja podatke o članstvu.');return;}
- const {data:details,error}=await db.from('club_member_details').select('joined_at,member_degree').eq('user_id',userId).maybeSingle();
+ const {data:details,error}=await db.from('club_member_details').select('joined_at,member_degree,degree_started_text').eq('user_id',userId).maybeSingle();
  if(error){alert('Ne mogu da učitam podatke o članstvu: '+error.message);return;}
- const joinedAt=details?.joined_at||'',degree=details?.member_degree||'';
+ const joinedAt=details?.joined_at||'',degree=details?.member_degree||'',degreeStartedText=details?.degree_started_text||'';
  const months=['Januar','Februar','Mart','April','Maj','Jun','Jul','Avgust','Septembar','Oktobar','Novembar','Decembar'];
  const monthOptions=months.map((name,index)=>`<option value="${String(index+1).padStart(2,'0')}" ${joinedAt&&joinedAt.slice(5,7)===String(index+1).padStart(2,'0')?'selected':''}>${name}</option>`).join('');
  const yearOptions=Array.from({length:new Date().getFullYear()-1949},(_,index)=>new Date().getFullYear()-index).map(year=>`<option value="${year}" ${joinedAt&&joinedAt.slice(0,4)===String(year)?'selected':''}>${year}</option>`).join('');
- const backAction=returnToActivity?'openMemberActivityHistory':'openMemberProfile';
  modal(`<div class="club-rank-modal-content"><h3>PODACI O ČLANSTVU</h3>
  <label>MESEC I GODINA DOLASKA U KLUB</label><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 14px">
  <select id="memberClubJoinedMonth" class="field"><option value="">Izaberi mesec</option>${monthOptions}</select>
@@ -1683,8 +1683,8 @@ async function openMemberClubDetailsEditor(userId,returnToActivity=false){
  <label>STEPEN ČLANSTVA</label><select id="memberClubDegree" class="field" style="margin:8px 0 16px">
  <option value="">Nije određeno</option><option value="Prvi stepen" ${degree==='Prvi stepen'?'selected':''}>PRVI STEPEN</option>
  <option value="Drugi stepen" ${degree==='Drugi stepen'?'selected':''}>DRUGI STEPEN</option><option value="Pune boje" ${degree==='Pune boje'?'selected':''}>PUNE BOJE</option></select>
- <button type="button" class="btn" style="width:100%" onclick="saveMemberClubDetails('${esc(userId)}',${returnToActivity})">SAČUVAJ PODATKE</button>
- <button type="button" class="btn secondary" style="width:100%;margin-top:8px" onclick="${backAction}('${esc(userId)}')">NAZAD</button></div>`);
+ <label>OD KADA NOSI OVAJ STEPEN</label><input id="memberDegreeStartedText" class="field" type="text" value="${esc(degreeStartedText)}" placeholder="Upiši broj i tekst (npr. 2 godine, od 2024.)" style="margin:8px 0 16px;width:100%">
+ <button type="button" class="btn" style="width:100%" onclick="saveMemberClubDetails('${esc(userId)}',${returnToActivity})">SAČUVAJ PODATKE</button></div>`);
 }
 async function saveMemberClubDetails(userId,returnToActivity=false){
  if(!isAdmin){alert('Samo administrator može da menja podatke o članstvu.');return;}
@@ -1692,7 +1692,8 @@ async function saveMemberClubDetails(userId,returnToActivity=false){
  if((joinedMonth&&!joinedYear)||(!joinedMonth&&joinedYear)){alert('Izaberi i mesec i godinu dolaska u klub.');return;}
  const joinedAt=joinedMonth&&joinedYear?joinedYear+'-'+joinedMonth+'-01':null;
  const degree=$('memberClubDegree')?.value||null;
- const {error}=await db.from('club_member_details').upsert({user_id:userId,joined_at:joinedAt,member_degree:degree,updated_at:new Date().toISOString(),updated_by:session?.user?.id||null},{onConflict:'user_id'});
+ const degreeStartedText=$('memberDegreeStartedText')?.value?.trim()||null;
+ const {error}=await db.from('club_member_details').upsert({user_id:userId,joined_at:joinedAt,member_degree:degree,degree_started_text:degreeStartedText,updated_at:new Date().toISOString(),updated_by:session?.user?.id||null},{onConflict:'user_id'});
  if(error){alert('Podaci nisu sačuvani: '+error.message);return;}
  alert('Podaci o članstvu su uspešno sačuvani.');
  if(returnToActivity)await openMemberActivityHistory(userId);else await openMemberProfile(userId);
