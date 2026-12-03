@@ -1619,16 +1619,19 @@ async function openMemberActivityHistory(userId){
  rows.forEach(row=>{if(counts[row.activity_type]!==undefined)counts[row.activity_type]++;});
  const total=counts.meeting+counts.event+counts.ride;
  const el=$('activityLogContent');if(!el)return;
- const card=(type,label,count)=>'<button type="button" class="activity-history-card" style="width:100%;text-align:left;color:inherit;cursor:pointer" onclick="openMemberActivityItems(\\''+type+'\\',\\''+esc(userId)+'\\',\\''+esc(fullName)+'\\')"><small>'+label+' · KLIKNI ZA SPISAK</small><strong>'+count+'</strong></button>';
+ const card=(type,label,count)=>`<button type="button" class="activity-history-card" style="width:100%;text-align:left;color:inherit;cursor:pointer" onclick="openMemberActivityItems('${type}','${esc(userId)}','${esc(fullName)}')"><small>${label} · KLIKNI ZA SPISAK</small><strong>${count}</strong></button>`;
  const joinedAt=details?.joined_at||'';
  const months=['Januar','Februar','Mart','April','Maj','Jun','Jul','Avgust','Septembar','Oktobar','Novembar','Decembar'];
  const joinedLabel=joinedAt?((months[Number(joinedAt.slice(5,7))-1]||'')+' '+joinedAt.slice(0,4)):'Nije uneto';
  const degreeLabel=details?.member_degree||'Nije određen';
- el.innerHTML='<button class="btn secondary activity-history-back" onclick="loadActivityLog()">← NAZAD NA LISTU ČLANOVA</button>'+
- '<div class="activity-history-card"><small>ISTORIJA AKTIVNOSTI ČLANA</small><h2 style="font:800 26px \\'Barlow Condensed\\',sans-serif;margin:0">'+esc(fullName)+'</h2>'+
- '<div style="text-align:left;margin-top:12px;padding-top:11px;border-top:1px solid #34383e"><div style="font-size:11px;color:#ff777c;font-weight:800;letter-spacing:.7px;margin-bottom:8px">ČLANSTVO U KLUBU</div><div style="font-size:12px;color:#a4a8ad">Članstvo u Klubu</div><div style="font-size:16px;font-weight:800;margin:2px 0 9px">'+esc(joinedLabel)+'</div><div style="font-size:12px;color:#a4a8ad">Stepen u Klubu</div><div style="font-size:16px;font-weight:800;margin-top:2px">'+esc(degreeLabel)+'</div></div></div>'+
- '<div class="activity-history-grid">'+card('event','DOGAĐAJI',counts.event)+card('meeting','SASTANCI',counts.meeting)+card('ride','MOTO TURE',counts.ride)+'<div class="activity-history-card total"><small>UKUPNO PRISUSTAVA</small><strong>'+total+'</strong></div></div>'+
- '<div style="margin-top:14px"><button type="button" class="btn" style="width:100%" onclick="openMemberClubDetailsEditor(\\''+esc(userId)+'\\',true)">✎ DODAJ / IZMENI PODATKE O ČLANSTVU</button></div>';
+ el.innerHTML=`<button class="btn secondary activity-history-back" onclick="loadActivityLog()">← NAZAD NA LISTU ČLANOVA</button>
+ <div class="activity-history-card"><small>ISTORIJA AKTIVNOSTI ČLANA</small><h2 style="font:800 26px 'Barlow Condensed',sans-serif;margin:0">${esc(fullName)}</h2>
+ <div style="text-align:left;margin-top:12px;padding-top:11px;border-top:1px solid #34383e">
+ <div style="font-size:11px;color:#ff777c;font-weight:800;letter-spacing:.7px;margin-bottom:8px">ČLANSTVO U KLUBU</div>
+ <div style="font-size:12px;color:#a4a8ad">Članstvo u Klubu</div><div style="font-size:16px;font-weight:800;margin:2px 0 9px">${esc(joinedLabel)}</div>
+ <div style="font-size:12px;color:#a4a8ad">Stepen u Klubu</div><div style="font-size:16px;font-weight:800;margin-top:2px">${esc(degreeLabel)}</div></div></div>
+ <div class="activity-history-grid">${card('event','DOGAĐAJI',counts.event)}${card('meeting','SASTANCI',counts.meeting)}${card('ride','MOTO TURE',counts.ride)}<div class="activity-history-card total"><small>UKUPNO PRISUSTAVA</small><strong>${total}</strong></div></div>
+ <div style="margin-top:14px"><button type="button" class="btn" style="width:100%" onclick="openMemberClubDetailsEditor('${esc(userId)}',true)">✎ DODAJ / IZMENI PODATKE O ČLANSTVU</button></div>`;
  window.scrollTo(0,0);
 }
 async function openMemberProfile(userId){
@@ -1665,33 +1668,34 @@ async function openMemberProfile(userId){
   modal(html);
 }
 async function openMemberClubDetailsEditor(userId,returnToActivity=false){
-  if(!isAdmin){alert('Samo administrator može da menja podatke o članstvu.');return;}
-  const {data:details,error}=await db.from('club_member_details').select('joined_at,member_degree').eq('user_id',userId).maybeSingle();
-  if(error){alert('Ne mogu da učitam podatke o članstvu: '+error.message);return;}
-  const joinedAt=details?.joined_at||'';
-  const degree=details?.member_degree||'';
-  const months=['Januar','Februar','Mart','April','Maj','Jun','Jul','Avgust','Septembar','Oktobar','Novembar','Decembar'];
-  const monthOptions=months.map((name,index)=>'<option value="'+String(index+1).padStart(2,'0')+'" '+(joinedAt&&joinedAt.slice(5,7)===String(index+1).padStart(2,'0')?'selected':'')+'>'+name+'</option>').join('');
-  const yearOptions=Array.from({length:new Date().getFullYear()-1949},(_,index)=>new Date().getFullYear()-index).map(year=>'<option value="'+year+'" '+(joinedAt&&joinedAt.slice(0,4)===String(year)?'selected':'')+'>'+year+'</option>').join('');
-  modal('<div class="club-rank-modal-content"><h3>PODACI O ČLANSTVU</h3><label>MESEC I GODINA DOLASKA U KLUB</label><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 14px"><select id="memberClubJoinedMonth" class="field"><option value="">Izaberi mesec</option>'+monthOptions+'</select><select id="memberClubJoinedYear" class="field"><option value="">Izaberi godinu</option>'+yearOptions+'</select></div><label>STEPEN ČLANSTVA</label><select id="memberClubDegree" class="field" style="margin:8px 0 16px"><option value="">Nije određeno</option><option value="Prvi stepen" '+(degree==='Prvi stepen'?'selected':'')+'>PRVI STEPEN</option><option value="Drugi stepen" '+(degree==='Drugi stepen'?'selected':'')+'>DRUGI STEPEN</option><option value="Pune boje" '+(degree==='Pune boje'?'selected':'')+'>PUNE BOJE</option></select><button type="button" class="btn" style="width:100%" onclick="saveMemberClubDetails(\''+esc(userId)+'\')">SAČUVAJ PODATKE</button><button type="button" class="btn secondary" style="width:100%;margin-top:8px" onclick="openMemberProfile(\''+esc(userId)+'\')">NAZAD NA PROFIL ČLANA</button></div>');
+ if(!isAdmin){alert('Samo administrator može da menja podatke o članstvu.');return;}
+ const {data:details,error}=await db.from('club_member_details').select('joined_at,member_degree').eq('user_id',userId).maybeSingle();
+ if(error){alert('Ne mogu da učitam podatke o članstvu: '+error.message);return;}
+ const joinedAt=details?.joined_at||'',degree=details?.member_degree||'';
+ const months=['Januar','Februar','Mart','April','Maj','Jun','Jul','Avgust','Septembar','Oktobar','Novembar','Decembar'];
+ const monthOptions=months.map((name,index)=>`<option value="${String(index+1).padStart(2,'0')}" ${joinedAt&&joinedAt.slice(5,7)===String(index+1).padStart(2,'0')?'selected':''}>${name}</option>`).join('');
+ const yearOptions=Array.from({length:new Date().getFullYear()-1949},(_,index)=>new Date().getFullYear()-index).map(year=>`<option value="${year}" ${joinedAt&&joinedAt.slice(0,4)===String(year)?'selected':''}>${year}</option>`).join('');
+ const backAction=returnToActivity?'openMemberActivityHistory':'openMemberProfile';
+ modal(`<div class="club-rank-modal-content"><h3>PODACI O ČLANSTVU</h3>
+ <label>MESEC I GODINA DOLASKA U KLUB</label><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 14px">
+ <select id="memberClubJoinedMonth" class="field"><option value="">Izaberi mesec</option>${monthOptions}</select>
+ <select id="memberClubJoinedYear" class="field"><option value="">Izaberi godinu</option>${yearOptions}</select></div>
+ <label>STEPEN ČLANSTVA</label><select id="memberClubDegree" class="field" style="margin:8px 0 16px">
+ <option value="">Nije određeno</option><option value="Prvi stepen" ${degree==='Prvi stepen'?'selected':''}>PRVI STEPEN</option>
+ <option value="Drugi stepen" ${degree==='Drugi stepen'?'selected':''}>DRUGI STEPEN</option><option value="Pune boje" ${degree==='Pune boje'?'selected':''}>PUNE BOJE</option></select>
+ <button type="button" class="btn" style="width:100%" onclick="saveMemberClubDetails('${esc(userId)}',${returnToActivity})">SAČUVAJ PODATKE</button>
+ <button type="button" class="btn secondary" style="width:100%;margin-top:8px" onclick="${backAction}('${esc(userId)}')">NAZAD</button></div>`);
 }
 async function saveMemberClubDetails(userId,returnToActivity=false){
-  if(!isAdmin){alert('Samo administrator može da menja podatke o članstvu.');return;}
-  const joinedMonth=$('memberClubJoinedMonth')?.value||'';
-  const joinedYear=$('memberClubJoinedYear')?.value||'';
-  if((joinedMonth&&!joinedYear)||(!joinedMonth&&joinedYear)){alert('Izaberi i mesec i godinu dolaska u klub.');return;}
-  const joinedAt=joinedMonth&&joinedYear?joinedYear+'-'+joinedMonth+'-01':null;
-  const degree=$('memberClubDegree')?.value||null;
-  const {error}=await db.from('club_member_details').upsert({
-    user_id:userId,
-    joined_at:joinedAt,
-    member_degree:degree,
-    updated_at:new Date().toISOString(),
-    updated_by:session?.user?.id||null
-  },{onConflict:'user_id'});
-  if(error){alert('Podaci nisu sačuvani: '+error.message);return;}
-  alert('Podaci o članstvu su uspešno sačuvani.');
-  if(returnToActivity===true||returnToActivity==='true')await openMemberActivityHistory(userId);else await openMemberProfile(userId);
+ if(!isAdmin){alert('Samo administrator može da menja podatke o članstvu.');return;}
+ const joinedMonth=$('memberClubJoinedMonth')?.value||'',joinedYear=$('memberClubJoinedYear')?.value||'';
+ if((joinedMonth&&!joinedYear)||(!joinedMonth&&joinedYear)){alert('Izaberi i mesec i godinu dolaska u klub.');return;}
+ const joinedAt=joinedMonth&&joinedYear?joinedYear+'-'+joinedMonth+'-01':null;
+ const degree=$('memberClubDegree')?.value||null;
+ const {error}=await db.from('club_member_details').upsert({user_id:userId,joined_at:joinedAt,member_degree:degree,updated_at:new Date().toISOString(),updated_by:session?.user?.id||null},{onConflict:'user_id'});
+ if(error){alert('Podaci nisu sačuvani: '+error.message);return;}
+ alert('Podaci o članstvu su uspešno sačuvani.');
+ if(returnToActivity)await openMemberActivityHistory(userId);else await openMemberProfile(userId);
 }
 function renderAccount(){
 const el=$('accountPanel');
