@@ -263,7 +263,7 @@ async function loadMembers(){
  el.innerHTML='<div class="muted" style="text-align:center;padding:18px">Učitavanje članova…</div>';
  try{
   const {data:members,error}=await db.from('profiles')
-   .select('id,full_name,avatar_url,club_rank')
+   .select('id,full_name,avatar_url')
    .eq('approved',true)
    .order('full_name',{ascending:true});
   if(error)throw error;
@@ -277,14 +277,14 @@ async function loadMembers(){
    const avatar=member.avatar_url
     ? '<img src="'+esc(member.avatar_url)+'" alt="Profilna fotografija člana" loading="lazy" style="width:54px;height:54px;flex:0 0 54px;border-radius:50%;object-fit:cover;border:2px solid #343940">'
     : '<div class="avatar" style="width:54px;height:54px;flex:0 0 54px;font-size:19px">'+esc(name.slice(0,1).toUpperCase())+'</div>';
-   const rank=member.club_rank||'Član kluba';
-   return '<button type="button" class="card member" onclick="openMemberProfile(\''+esc(member.id)+'\')" style="width:100%;text-align:left;color:inherit;padding:12px;margin:0;border:1px solid #30343a;background:#141619;border-radius:12px;cursor:pointer">'+avatar+'<span style="min-width:0;flex:1"><b style="display:block;font-size:14px">'+esc(name)+'</b><small class="muted" style="display:block;margin-top:4px">'+esc(rank)+'</small></span><span aria-hidden="true" style="color:#858b93;font-size:22px">›</span></button>';
+   return '<button type="button" class="card member" onclick="openMemberProfile(\''+esc(member.id)+'\')" style="width:100%;text-align:left;color:inherit;padding:12px;margin:0;border:1px solid #30343a;background:#141619;border-radius:12px;cursor:pointer">'+avatar+'<span style="min-width:0;flex:1"><b style="display:block;font-size:14px">'+esc(name)+'</b></span><span aria-hidden="true" style="color:#858b93;font-size:22px">›</span></button>';
   }).join('')+'</div><p class="muted" style="text-align:center;margin-top:12px">Ukupno članova: '+members.length+'</p>';
  }catch(error){
   console.error('Greška pri učitavanju članova:',error);
   el.innerHTML='<div class="empty">Ne mogu da učitam spisak članova: '+esc(error?.message||'Nepoznata greška')+'</div>';
  }
 }
+
 function modal(html,returnHome=false){const back=$('modalBack');back.classList.toggle('private-fullscreen',returnHome);back.classList.toggle('attendance-fullscreen',html.includes('id="attendanceEditor"'));back.classList.toggle('private-delete-confirm',html.includes('Da li želiš obrisati poruke?'));back.classList.toggle('member-profile-fullscreen',html.includes('member-profile-fullscreen-content'));back.classList.toggle('club-rank-modal',html.includes('club-rank-modal-content'));back.classList.toggle('finance-edit-fullscreen',html.includes('IZMENA STAVKE BLAGAJNE'));back.classList.toggle('finance-expenses-fullscreen',html.includes('TROŠKOVI BLAGAJNE'));back.classList.toggle('finance-expense-detail-modal',html.includes('DETALJI TROŠKA')||html.includes('DETALJI DONACIJE'));back.classList.toggle('finance-expense-add-modal',html.includes('DODAJ TROŠAK'));back.classList.toggle('finance-donation-add-modal',html.includes('id="financeNewDonationDescription"'));back.classList.toggle('finance-donations-fullscreen',html.includes('DONACIJE BLAGAJNE'));back.classList.toggle('finance-member-dues-modal',html.includes('ČLANARINA ·'));back.classList.toggle('finance-external-member-modal',html.includes('id="financeExternalMemberName"'));back.classList.toggle('finance-viewers-fullscreen',html.includes('class="financeViewerCheck"'));back.classList.toggle('finance-external-members-fullscreen',html.includes('id="financeExternalMembersFullscreen"'));back.classList.toggle('push-welcome',html.includes('id="pushWelcomeApprove"'));back.classList.toggle('group-likers-modal',html.includes('class="group-likers-list"'));back.classList.toggle('admin-register-fullscreen',html.includes('id="adminMemberRegistrationForm"'));back.classList.toggle('activity-roster-fullscreen',html.includes('class="activityRosterCheck"'));back.classList.toggle('activity-roster-remove-mode',html.includes('UKLONI ČLANA IZ EVIDENCIJE'));back.querySelector('.modal').classList.toggle('private-conversation',html.includes('id="privateConversationMessages"')||html.includes('id="groupConversationMessages"'));$('modalContent').innerHTML=html;const closeButton=back.querySelector('.modal>.close');if(closeButton){closeButton.textContent=html.includes('class="group-likers-list"')?'✕':(returnHome?'Zatvori':'Zatvori ✕');closeButton.onclick=returnHome?closePrivateMessagesToHome:null;}if(!back.dataset.closeHandler){back.addEventListener('click',event=>{if(event.target===back||event.target.closest('[data-modal-close="true"]')){event.preventDefault();back.classList.remove('show');}});back.dataset.closeHandler='1';}back.querySelectorAll('[data-modal-close="true"]').forEach(button=>{button.type='button';});back.classList.add('show')}
 function closeModal(){$('modalBack').classList.remove('show')}
 function esc(v=''){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -1674,17 +1674,17 @@ async function openMemberProfile(userId){
   const [{data:member,error:memberError},{data:bike,error},{data:clubDetails,error:detailsError}]=await Promise.all([
     db.from('profiles').select('full_name,avatar_url,phone').eq('id',userId).maybeSingle(),
     db.from('member_motorcycles').select('*').eq('user_id',userId).maybeSingle(),
-    db.from('club_member_details').select('joined_at,member_degree').eq('user_id',userId).maybeSingle()
+    isAdmin?db.from('club_member_details').select('joined_at,member_degree').eq('user_id',userId).maybeSingle():Promise.resolve({data:null,error:null})
   ]);
   if(memberError||!member){alert('Profil člana nije pronađen.');return;}
-  if(detailsError){alert('Ne mogu da učitam podatke o članstvu: '+detailsError.message);return;}
+  if(isAdmin&&detailsError){alert('Ne mogu da učitam podatke o članstvu: '+detailsError.message);return;}
   const avatar=member.avatar_url?'<img src="'+esc(member.avatar_url)+'" alt="Profilna fotografija" style="width:76px;height:76px;border-radius:50%;object-fit:cover">':'<div class="avatar" style="width:76px;height:76px;font-size:25px">'+esc((member.full_name||'?').slice(0,1).toUpperCase())+'</div>';
   const months=['Januar','Februar','Mart','April','Maj','Jun','Jul','Avgust','Septembar','Oktobar','Novembar','Decembar'];
   const joinedAt=clubDetails?.joined_at||'';
   const joinedLabel=joinedAt?((months[Number(joinedAt.slice(5,7))-1]||'')+' '+joinedAt.slice(0,4)):'Nije uneto';
   const degreeLabel=clubDetails?.member_degree||'Nije određen';
   let html='<div class="member-profile-fullscreen-content"><div style="display:flex;align-items:center;gap:14px;margin:8px 0 12px">'+avatar+'<div><h3 style="margin:0">'+esc(member.full_name||'Član kluba')+'</h3></div></div>';
-  html+='<div class="card" style="margin:0 0 14px;padding:13px 15px;border-color:#454a51"><div style="font-size:11px;color:#ff777c;font-weight:800;letter-spacing:.8px;margin-bottom:8px">ČLANSTVO U KLUBU</div><div style="font-size:13px;color:#a4a8ad;margin-bottom:3px">Članstvo u Klubu</div><div style="font-size:16px;font-weight:800;margin-bottom:10px">'+esc(joinedLabel)+'</div><div style="font-size:13px;color:#a4a8ad;margin-bottom:3px">Stepen u Klubu</div><div style="font-size:16px;font-weight:800">'+esc(degreeLabel)+'</div></div>';
+  if(isAdmin)html+='<div class="card" style="margin:0 0 14px;padding:13px 15px;border-color:#454a51"><div style="font-size:11px;color:#ff777c;font-weight:800;letter-spacing:.8px;margin-bottom:8px">ČLANSTVO U KLUBU</div><div style="font-size:13px;color:#a4a8ad;margin-bottom:3px">Članstvo u Klubu</div><div style="font-size:16px;font-weight:800;margin-bottom:10px">'+esc(joinedLabel)+'</div><div style="font-size:13px;color:#a4a8ad;margin-bottom:3px">Stepen u Klubu</div><div style="font-size:16px;font-weight:800">'+esc(degreeLabel)+'</div></div>';
   html+='<button class="btn" style="width:100%;margin-bottom:14px" onclick="closeModal();openPrivateConversation(\''+esc(userId)+'\',\''+esc(member.full_name||'Član kluba').replace(/'/g,'&#39;')+'\')">✉ POŠALJI PRIVATNU PORUKU</button>';
   if(error){html+='<div class="notice">Podaci o motoru trenutno nisu dostupni.</div>';}
   else if(!bike){html+='<div class="empty">Ovaj član još nije dodao podatke o svom motoru.</div>';}
