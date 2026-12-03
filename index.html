@@ -1619,16 +1619,16 @@ async function openMemberActivityHistory(userId){
  rows.forEach(row=>{if(counts[row.activity_type]!==undefined)counts[row.activity_type]++;});
  const total=counts.meeting+counts.event+counts.ride;
  const el=$('activityLogContent');if(!el)return;
- const card=(type,label,count)=>'<button type="button" class="activity-history-card" style="width:100%;text-align:left;color:inherit;cursor:pointer" onclick="openMemberActivityItems(\\''+type+'\\',\\''+esc(userId)+'\\',\\''+esc(fullName)+'\\')"><small>'+label+' · KLIKNI ZA SPISAK</small><strong>'+count+'</strong></button>';
+ const card=(type,label,count)=>'<button type="button" class="activity-history-card" style="width:100%;text-align:left;color:inherit;cursor:pointer" onclick="openMemberActivityItems(\''+type+'\',\''+esc(userId)+'\',\''+esc(fullName)+'\')"><small>'+label+' · KLIKNI ZA SPISAK</small><strong>'+count+'</strong></button>';
  const degree=details?.member_degree||'';
  const joinedAt=details?.joined_at||'';
  el.innerHTML='<button class="btn secondary activity-history-back" onclick="loadActivityLog()">← NAZAD NA LISTU ČLANOVA</button>'+
- '<div class="activity-history-card"><small>ISTORIJA AKTIVNOSTI ČLANA</small><h2 style="font:800 26px \\'Barlow Condensed\\',sans-serif;margin:0">'+esc(fullName)+'</h2></div>'+
+ '<div class="activity-history-card"><small>ISTORIJA AKTIVNOSTI ČLANA</small><h2 style="font:800 26px \'Barlow Condensed\',sans-serif;margin:0">'+esc(fullName)+'</h2></div>'+
  '<div class="activity-history-card" style="margin-bottom:12px"><small>ČLANSTVO U KLUBU</small>'+
  '<div style="display:grid;grid-template-columns:1fr;gap:12px;margin-top:12px">'+
  '<div><label for="memberClubJoinedAt" style="display:block;color:#a4a8ad;font-size:12px;margin-bottom:7px">DATUM DOLASKA U KLUB</label><input id="memberClubJoinedAt" class="field" type="date" value="'+esc(joinedAt)+'" style="width:100%;margin:0"></div>'+
  '<div><label for="memberClubDegree" style="display:block;color:#a4a8ad;font-size:12px;margin-bottom:7px">STEPEN ČLANSTVA</label><select id="memberClubDegree" class="field" style="width:100%;margin:0"><option value="">Nije određeno</option><option value="Prvi stepen" '+(degree==='Prvi stepen'?'selected':'')+'>PRVI STEPEN</option><option value="Drugi stepen" '+(degree==='Drugi stepen'?'selected':'')+'>DRUGI STEPEN</option><option value="Pune boje" '+(degree==='Pune boje'?'selected':'')+'>PUNE BOJE</option></select></div>'+
- '<button type="button" class="btn" style="width:100%" onclick="saveMemberClubDetails(\\''+esc(userId)+'\\')">SAČUVAJ PODATKE O ČLANSTVU</button></div></div>'+
+ '<button type="button" class="btn" style="width:100%" onclick="saveMemberClubDetails(\''+esc(userId)+'\')">SAČUVAJ PODATKE O ČLANSTVU</button></div></div>'+
  '<div class="activity-history-grid">'+card('event','DOGAĐAJI',counts.event)+card('meeting','SASTANCI',counts.meeting)+card('ride','MOTO TURE',counts.ride)+'<div class="activity-history-card total"><small>UKUPNO PRISUSTAVA</small><strong>'+total+'</strong></div></div>';
  window.scrollTo(0,0);
 }
