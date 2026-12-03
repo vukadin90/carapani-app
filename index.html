@@ -312,7 +312,7 @@ async function deleteClubRank(id){
 async function openMemberRankAssignment(){
  if(!isAdmin){alert('Samo administrator može da dodeljuje činove.');return;}
  const [{data:members,error:membersError},{data:ranks,error:ranksError}]=await Promise.all([
-  db.from('profiles').select('id,full_name,club_rank').eq('approved',true).order('full_name'),
+  db.from('profiles').select('id,full_name,club_rank,created_at').eq('approved',true).order('created_at',{ascending:false}),
   db.from('club_ranks').select('name,sort_order').order('sort_order').order('name')
  ]);
  if(membersError||ranksError){alert('Ne mogu da učitam članove ili činove: '+(membersError?.message||ranksError?.message));return;}
