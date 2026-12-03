@@ -217,7 +217,15 @@ function installClubApp(){
 }
 
 function applyMemberAccessGate(){const allowed=!!(session&&profile?.approved);document.querySelectorAll('.tabs').forEach(el=>el.style.display=allowed?'':'none');document.querySelectorAll('main>.page').forEach(el=>{if(!allowed){el.classList.toggle('active',el.id==='account');el.style.display=el.id==='account'?'block':'none';}else{el.style.display='';}});const bell=$('notificationBell'),menu=$('mainMenuButton');if(bell)bell.style.display=allowed?'':'none';if(menu)menu.style.display=allowed?'':'none';return allowed;}
-function updateMainMenuOptions(){
+async function isActivityRosterMember(){
+ if(isAdmin)return true;
+ const userId=session?.user?.id;
+ if(!userId||!profile?.approved)return false;
+ const {data,error}=await db.from('club_activity_roster').select('is_included').eq('user_id',userId).maybeSingle();
+ if(error){console.error('Greška pri proveri pristupa Evidenciji aktivnosti:',error);return false;}
+ return data?.is_included===true;
+}
+async function updateMainMenuOptions(){
  const panel=$('mainMenuPanel');if(!panel)return;
  if(!session||!profile?.approved){panel.innerHTML='';return;}
  const options=[{label:'Dodaj Moto vožnju',icon:'🏍️',action:'ride'}];
@@ -226,19 +234,20 @@ function updateMainMenuOptions(){
   options.push({label:'Dodaj Obaveštenje',icon:'📢',action:'announcement'});
   options.push({label:'Sastanci',icon:'📝',action:'meetings'});
  }
- options.push({label:'Evidencija aktivnosti',icon:'📊',action:'activity-log'});
+ if(await isActivityRosterMember())options.push({label:'Evidencija aktivnosti',icon:'📊',action:'activity-log'});
  if(isAdmin||canViewFinance||canManageFinance){
   options.push({label:'Članarina i blagajna',icon:'💰',action:'finance'});
  }
  panel.innerHTML=options.map(item=>'<button type="button" onclick="openMainMenuAction(&quot;'+item.action+'&quot;)">'+item.icon+' <span>'+item.label+'</span><b>›</b></button>').join('');
 }
-function toggleMainMenu(){const panel=$('mainMenuPanel'),button=$('mainMenuButton');if(!panel)return;updateMainMenuOptions();const opening=panel.style.display==='none';panel.style.display=opening?'block':'none';if(button)button.setAttribute('aria-expanded',opening?'true':'false');}
-function openMainMenuAction(action){
+async function toggleMainMenu(){const panel=$('mainMenuPanel'),button=$('mainMenuButton');if(!panel)return;const opening=panel.style.display==='none';if(opening){panel.innerHTML='<div class="muted" style="padding:12px">Učitavanje menija…</div>';panel.style.display='block';if(button)button.setAttribute('aria-expanded','true');await updateMainMenuOptions();}else{panel.style.display='none';if(button)button.setAttribute('aria-expanded','false');}}
+async function openMainMenuAction(action){
  const panel=$('mainMenuPanel');if(panel)panel.style.display='none';
  const button=$('mainMenuButton');if(button)button.setAttribute('aria-expanded','false');
  if(!session||!profile?.approved){alert('Prijavi se kao odobren član kluba.');return;}
+ if(action==='activity-log'&&!(await isActivityRosterMember())){alert('Evidenciju aktivnosti mogu da vide samo članovi koje je administrator dodao na listu.');return;}
  if(action==='finance'&&!isAdmin&&!canViewFinance&&!canManageFinance){alert('Nemaš dozvolu za pregled blagajne.');return;}
-  if(action==='event'&&!isAdmin){alert('Samo administrator može dodavati događaje iz ovog menija.');return;}
+ if(action==='event'&&!isAdmin){alert('Samo administrator može dodavati događaje iz ovog menija.');return;}
  if(action==='announcement'&&!isAdmin){alert('Samo administrator može dodavati obaveštenja iz ovog menija.');return;}
  if(action==='meetings'&&!isAdmin){alert('Sastanke mogu da vide i objavljuju samo administratori.');return;}
  const page=action==='finance'?'finance':action==='ride'?'rides':action==='event'?'events':action==='meetings'?'meetings':action==='activity-log'?'activity-log':'news';
@@ -1564,6 +1573,7 @@ function excludedFromActivityLog(member){
 }
 async function loadActivityLog(){
  const el=$('activityLogContent');if(!el)return;
+ if(!(await isActivityRosterMember())){alert('Evidenciju aktivnosti mogu da vide samo članovi koje je administrator dodao na listu.');showPage('home');return;}
  el.innerHTML='<div class="muted">Učitavanje evidencije…</div>';
  const [{data:members,error:membersError},{data:attendance,error:attendanceError},{data:roster,error:rosterError},{data:memberDetails,error:detailsError}]=await Promise.all([
   db.from('profiles').select('id,full_name,club_rank,created_at').eq('approved',true),
