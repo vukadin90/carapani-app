@@ -77,7 +77,9 @@
 
 /* Full-screen administrator activity register */
 .app.activity-log-mode{max-width:none;width:100%;min-height:100dvh;padding:0}
-.app.activity-log-mode>.top,.app.activity-log-mode>.foot,.app.activity-log-mode>.tabs{display:none!important}
+.app.activity-log-mode>.top,.app.activity-log-mode>.foot{display:none!important}
+.app.activity-log-mode>.tabs{display:flex!important}
+.app.activity-log-mode .activity-roster-actions{bottom:calc(env(safe-area-inset-bottom) + 76px)}
 .app.activity-log-mode>main{min-height:100dvh}
 .app.activity-log-mode #activity-log.page.active{display:block;min-height:100dvh;padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 18px);background:radial-gradient(ellipse at top,#22252a 0,#090a0c 55%)}
 .activity-log-shell{width:100%;max-width:1100px;margin:0 auto}
