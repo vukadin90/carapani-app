@@ -1639,20 +1639,13 @@ async function openMemberActivityHistory(userId){
 }
 async function openMemberProfile(userId){
   if(!session||!profile?.approved){alert('Profil motora mogu da pregledaju samo prijavljeni i odobreni članovi.');return;}
-  const [{data:member,error:memberError},{data:bike,error},{data:clubDetails,error:detailsError}]=await Promise.all([
+  const [{data:member,error:memberError},{data:bike,error}]=await Promise.all([
     db.from('profiles').select('full_name,avatar_url,phone').eq('id',userId).maybeSingle(),
     db.from('member_motorcycles').select('*').eq('user_id',userId).maybeSingle(),
-    isAdmin?db.from('club_member_details').select('joined_at,member_degree').eq('user_id',userId).maybeSingle():Promise.resolve({data:null,error:null})
   ]);
   if(memberError||!member){alert('Profil člana nije pronađen.');return;}
-  if(isAdmin&&detailsError){alert('Ne mogu da učitam podatke o članstvu: '+detailsError.message);return;}
   const avatar=member.avatar_url?'<img src="'+esc(member.avatar_url)+'" alt="Profilna fotografija" style="width:76px;height:76px;border-radius:50%;object-fit:cover">':'<div class="avatar" style="width:76px;height:76px;font-size:25px">'+esc((member.full_name||'?').slice(0,1).toUpperCase())+'</div>';
-  const months=['Januar','Februar','Mart','April','Maj','Jun','Jul','Avgust','Septembar','Oktobar','Novembar','Decembar'];
-  const joinedAt=clubDetails?.joined_at||'';
-  const joinedLabel=joinedAt?((months[Number(joinedAt.slice(5,7))-1]||'')+' '+joinedAt.slice(0,4)):'Nije uneto';
-  const degreeLabel=clubDetails?.member_degree||'Nije određen';
   let html='<div class="member-profile-fullscreen-content"><div style="display:flex;align-items:center;gap:14px;margin:8px 0 12px">'+avatar+'<div><h3 style="margin:0">'+esc(member.full_name||'Član kluba')+'</h3></div></div>';
-  if(isAdmin)html+='<div class="card" style="margin:0 0 14px;padding:13px 15px;border-color:#454a51"><div style="font-size:11px;color:#ff777c;font-weight:800;letter-spacing:.8px;margin-bottom:8px">ČLANSTVO U KLUBU</div><div style="font-size:13px;color:#a4a8ad;margin-bottom:3px">Članstvo u Klubu</div><div style="font-size:16px;font-weight:800;margin-bottom:10px">'+esc(joinedLabel)+'</div><div style="font-size:13px;color:#a4a8ad;margin-bottom:3px">Stepen u Klubu</div><div style="font-size:16px;font-weight:800">'+esc(degreeLabel)+'</div></div>';
   html+='<button class="btn" style="width:100%;margin-bottom:14px" onclick="closeModal();openPrivateConversation(\''+esc(userId)+'\',\''+esc(member.full_name||'Član kluba').replace(/'/g,'&#39;')+'\')">✉ POŠALJI PRIVATNU PORUKU</button>';
   if(error){html+='<div class="notice">Podaci o motoru trenutno nisu dostupni.</div>';}
   else if(!bike){html+='<div class="empty">Ovaj član još nije dodao podatke o svom motoru.</div>';}
