@@ -1659,8 +1659,7 @@ async function openMemberProfile(userId){
     if(bike.horsepower)html+='<p><b>Snaga:</b> '+esc(bike.horsepower)+' KS</p>';
     html+='</div>';
   }
-  if(isAdmin)html+='<div style="padding-top:14px;margin-top:14px;border-top:1px solid #30343a"><button class="btn" style="width:100%" onclick="openMemberClubDetailsEditor(\''+esc(userId)+'\')">✎ DODAJ / IZMENI PODATKE O ČLANSTVU</button></div>';
-  html+='</div>';
+    html+='</div>';
   modal(html);
 }
 async function openMemberClubDetailsEditor(userId,returnToActivity=false){
