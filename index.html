@@ -168,7 +168,7 @@ body:has(.modalback.activity-roster-fullscreen.show) .activity-roster-actions{di
 <section id="activity-log" class="page"><div class="activity-log-shell"><div class="activity-log-header"><button class="btn secondary" onclick="loadActivityLog()">← NAZAD</button><div><h2>EVIDENCIJA AKTIVNOSTI</h2><span>INTERNO · ČLANOVI I ADMINISTRATORI</span></div></div><div id="activityLogContent" class="empty">Učitavanje evidencije…</div></div></section>
 <section id="news" class="page"><div class="section"><div class="section-head"><h3>OBAVEŠTENJA</h3><span>KLUPSKE VESTI</span></div><div id="publisherAnnouncementForm" class="formbox" style="display:none"><h3>Objavi novo obaveštenje</h3><label>Naziv</label><input class="field" id="publisherAnnouncementTitle"><label>Tekst obaveštenja</label><textarea class="field" id="publisherAnnouncementDescription" rows="4"></textarea><label>Datum i vreme (opciono)</label><input class="field" id="publisherAnnouncementDate" type="datetime-local"><label>Mesto / lokacija (opciono)</label><input class="field" id="publisherAnnouncementLocation"><label>Fotografija (opciono)</label><input class="field" id="publisherAnnouncementImage" type="file" accept="image/jpeg,image/png,image/webp"><button class="btn" onclick="publishMemberAnnouncement()">OBJAVI OBAVEŠTENJE</button></div><div id="newsList" class="empty">Učitavanje obaveštenja…</div></div></section>
 <section id="finance" class="page"><div class="section"><div class="section-head"><h3>ČLANARINA I BLAGAJNA</h3><span id="financeYearHeading">FINANSIJE</span></div><div id="financeContent" class="empty">Učitavanje blagajne…</div></div></section>
-<section id="members" class="page"><div class="section"><div class="section-head"><h3>ČLANOVI KLUBA</h3><button id="manageClubRanksButton" class="btn secondary" style="display:none;padding:7px 10px;font-size:11px" onclick="openClubRankManager()">⚙ ČINOVI</button></div><div id="membersList" class="empty">Prijavite se da biste videli spisak članova.</div></div></section>
+<section id="members" class="page"><div class="section"><div class="section-head"><h3>ČLANOVI KLUBA</h3><button id="manageClubRanksButton" class="btn secondary" style="display:none;padding:7px 10px;font-size:11px" onclick="openMemberRankAssignment()">DODELI ČIN</button></div><div id="membersList" class="empty">Prijavite se da biste videli spisak članova.</div></div></section>
 <section id="messages" class="page"><div class="section"><div class="section-head"><h3>PRIVATNE PORUKE</h3><span>ČARAPANI</span></div><p class="muted">Privatni razgovori sa članovima kluba.</p><button class="btn" style="width:100%" onclick="openPrivateInbox()">OTVORI PORUKE</button></div></section><section id="chat" class="page"><div class="section"><div class="section-head"><h3>ČLANSKI CHAT</h3><span>ČARAPANI</span></div><div id="chatAdminToggle" style="display:none;margin:10px 0;text-align:right"><button class="btn secondary" style="width:42px;height:42px;min-width:42px;padding:0;font-size:20px" title="Administracija chata" aria-label="Administracija chata" onclick="toggleChatAdminMenu()">⚙️</button></div><div id="chatAdminMenu" class="formbox" style="display:none;margin:0 0 12px"><h3>ADMINISTRACIJA CHATA</h3><div id="chatAdminMembers" style="display:none"><h4>ČLANOVI I DOZVOLE PISANJA</h4><div id="chatAdminMemberList" class="muted">Učitavanje članova…</div></div><div style="margin-top:12px;padding-top:12px;border-top:1px solid #30343a"><button class="btn danger" style="width:100%" onclick="deleteEntireChat()">OBRIŠI CEO CHAT</button><small class="muted">Trajno briše sve poruke iz razgovora.</small></div></div><div id="chatNotice" class="notice">Chat je dostupan samo prijavljenim i odobrenim članovima kluba.</div><div id="chatMessages" class="chat-messages"><div class="empty">Učitavanje poruka…</div></div><div id="chatComposer" class="chat-composer" style="display:none"><textarea id="chatMessageInput" class="field" rows="2" maxlength="1000" placeholder="Napiši poruku…"></textarea><button class="btn" id="chatSendButton" onclick="sendChatMessage()">POŠALJI</button></div></div></section>
   
 <section id="account" class="page"><div class="section"><div id="accountPanel"></div></div></section>
@@ -307,6 +307,37 @@ async function deleteClubRank(id){
  const {error:deleteError}=await db.from('club_ranks').delete().eq('id',id);
  if(deleteError){alert('Čin nije obrisan: '+deleteError.message);return;}
  await openClubRankManager();
+}
+
+async function openMemberRankAssignment(){
+ if(!isAdmin){alert('Samo administrator može da dodeljuje činove.');return;}
+ const [{data:members,error:membersError},{data:ranks,error:ranksError}]=await Promise.all([
+  db.from('profiles').select('id,full_name,club_rank').eq('approved',true).order('full_name'),
+  db.from('club_ranks').select('name,sort_order').order('sort_order').order('name')
+ ]);
+ if(membersError||ranksError){alert('Ne mogu da učitam članove ili činove: '+(membersError?.message||ranksError?.message));return;}
+ if(!members?.length){alert('Nema odobrenih članova kojima možeš da dodeliš čin.');return;}
+ if(!ranks?.length){alert('Spisak činova je prazan.');return;}
+ const memberOptions=members.map(m=>'<option value="'+esc(m.id)+'" data-current-rank="'+esc(m.club_rank||'Član kluba')+'">'+esc(m.full_name||'Član kluba')+'</option>').join('');
+ const rankOptions=ranks.map(r=>'<option value="'+esc(r.name)+'">'+esc(r.name)+'</option>').join('');
+ modal('<div class="club-rank-modal-content"><h3>DODELA ČINA ČLANU</h3><p class="muted">Izaberi člana i čin koji želiš da mu dodeliš.</p><label style="display:block;margin:14px 0 6px;font-weight:700">ČLAN</label><select id="clubRankMemberSelect" class="field" style="width:100%" onchange="syncMemberRankSelection()">'+memberOptions+'</select><label style="display:block;margin:14px 0 6px;font-weight:700">ČIN</label><select id="clubRankValueSelect" class="field" style="width:100%">'+rankOptions+'</select><button type="button" class="btn" style="width:100%;margin-top:18px" onclick="saveMemberClubRank()">SAČUVAJ ČIN</button></div>');
+ syncMemberRankSelection();
+}
+function syncMemberRankSelection(){
+ const memberSelect=$('clubRankMemberSelect'),rankSelect=$('clubRankValueSelect');
+ if(!memberSelect||!rankSelect)return;
+ const current=memberSelect.options[memberSelect.selectedIndex]?.dataset.currentRank;
+ if(current&&[...rankSelect.options].some(option=>option.value===current))rankSelect.value=current;
+}
+async function saveMemberClubRank(){
+ if(!isAdmin)return;
+ const memberId=$('clubRankMemberSelect')?.value,rank=$('clubRankValueSelect')?.value;
+ if(!memberId||!rank){alert('Izaberi člana i čin.');return;}
+ const {error}=await db.from('profiles').update({club_rank:rank}).eq('id',memberId);
+ if(error){alert('Čin nije sačuvan: '+error.message);return;}
+ closeModal();
+ await loadMembers();
+ alert('Čin je uspešno dodeljen članu.');
 }
 
 function memberClubRole(member){const name=String(member?.full_name||'').trim().toLocaleLowerCase('sr-RS');if(name==='goran srećković')return '<span style="color:#e53935;font-weight:800">Predsednik</span>';const rank=member?.club_rank||'Član kluba';const normalizedRank=String(rank).trim().toLocaleLowerCase('sr-RS');const color=(normalizedRank==='podpredsednik chapter kluba'||normalizedRank==='podpredsednik chapter istok'||normalizedRank==='potpresednik chapter istok'||(normalizedRank.includes('chapter istok')&&(normalizedRank.includes('predsednik')||normalizedRank.includes('presednik'))))?'#e53935':rank==='Prijatelj kluba'?'#d4ad62':rank==='Gost kluba'?'#a4a8ad':'#f4f4f4';return '<span style="color:'+color+';font-weight:700">'+esc(rank)+'</span>';}
