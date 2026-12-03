@@ -1562,12 +1562,14 @@ async function loadActivityLog(){
  const el=$('activityLogContent');if(!el)return;
  if(!isAdmin){el.innerHTML='<div class="notice">Evidenciju aktivnosti mogu da vide samo administratori.</div>';return;}
  el.innerHTML='<div class="muted">Učitavanje evidencije…</div>';
- const [{data:members,error:membersError},{data:attendance,error:attendanceError},{data:roster,error:rosterError}]=await Promise.all([
+ const [{data:members,error:membersError},{data:attendance,error:attendanceError},{data:roster,error:rosterError},{data:memberDetails,error:detailsError}]=await Promise.all([
   db.from('profiles').select('id,full_name,club_rank,created_at').eq('approved',true),
   db.from('club_activity_attendance').select('user_id,activity_type'),
-  db.from('club_activity_roster').select('user_id,is_included')
+  db.from('club_activity_roster').select('user_id,is_included'),
+  db.from('club_member_details').select('user_id,member_degree')
  ]);
- if(membersError||attendanceError||rosterError){el.innerHTML='<div class="empty">Evidencija nije dostupna: '+esc(membersError?.message||attendanceError?.message||rosterError?.message||'Greška pri učitavanju')+'</div>';return;}
+ if(membersError||attendanceError||rosterError||detailsError){el.innerHTML='<div class="empty">Evidencija nije dostupna: '+esc(membersError?.message||attendanceError?.message||rosterError?.message||detailsError?.message||'Greška pri učitavanju')+'</div>';return;}
+ const degreeMap=new Map((memberDetails||[]).map(x=>[x.user_id,x.member_degree]));
  const rosterMap=new Map((roster||[]).map(x=>[x.user_id,x.is_included]));
  const visible=(members||[]).filter(m=>rosterMap.has(m.id)?rosterMap.get(m.id):!excludedFromActivityLog(m));
  const counts={};
@@ -1577,7 +1579,7 @@ async function loadActivityLog(){
   const ta=ca.meeting+ca.event+ca.ride,tb=cb.meeting+cb.event+cb.ride;
   return tb-ta||(a.full_name||'').localeCompare(b.full_name||'','sr');
  });
- el.innerHTML='<div style="margin-bottom:12px;color:#a4a8ad;font-size:12px">Izaberi člana da vidiš njegovu istoriju prisustva.</div>'+(visible.length?visible.map(m=>{const x=counts[m.id]||{meeting:0,event:0,ride:0};const total=x.meeting+x.event+x.ride;return '<button type="button" class="activity-member-row" onclick="openMemberActivityHistory(\''+esc(m.id)+'\')"><b>'+esc(m.full_name||'Član kluba')+'</b><span class="activity-member-total">'+total+'</span></button>';}).join(''):'<div class="empty">Trenutno nema članova u evidenciji.</div>')+
+ el.innerHTML='<div style="margin-bottom:12px;color:#a4a8ad;font-size:12px">Izaberi člana da vidiš njegovu istoriju prisustva.</div>'+(visible.length?visible.map(m=>{const x=counts[m.id]||{meeting:0,event:0,ride:0};const total=x.meeting+x.event+x.ride;const degree=degreeMap.get(m.id)||'';const degreeColor=degree.toLowerCase()==='prvi stepen'?'#f59e0b':degree.toLowerCase()==='drugi stepen'?'#3b82f6':degree.toLowerCase()==='pune boje'?'#22c55e':'#a4a8ad';const degreeHtml=degree?'<span style="font-size:12px;font-weight:900;letter-spacing:.3px;color:'+degreeColor+';margin-left:auto;margin-right:12px;white-space:nowrap">'+esc(degree.toLocaleUpperCase('sr-Latn-RS'))+'</span>':'';return '<button type="button" class="activity-member-row" onclick="openMemberActivityHistory(\\''+esc(m.id)+'\\')"><b>'+esc(m.full_name||'Član kluba')+'</b>'+degreeHtml+'<span class="activity-member-total">'+total+'</span></button>';}).join(''):'<div class="empty">Trenutno nema članova u evidenciji.</div>')+
  '<p class="muted" style="margin-top:14px">Ukupno prikazanih članova: '+visible.length+'. Broje se samo prisustva koja je administrator čekirao i sačuvao.</p>'+
  '<div class="activity-roster-actions"><button type="button" class="btn" onclick="openActivityRosterEditor(\'add\')">＋ DODAJ ČLANA</button><button type="button" class="btn secondary" onclick="openActivityRosterEditor(\'remove\')">－ UKLONI ČLANA</button></div>';
 }
