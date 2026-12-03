@@ -1574,7 +1574,7 @@ async function loadActivityLog(){
  if(membersError||attendanceError||rosterError||detailsError){el.innerHTML='<div class="empty">Evidencija nije dostupna: '+esc(membersError?.message||attendanceError?.message||rosterError?.message||detailsError?.message||'Greška pri učitavanju')+'</div>';return;}
  const degreeMap=new Map((memberDetails||[]).map(x=>[x.user_id,x.member_degree]));
  const rosterMap=new Map((roster||[]).map(x=>[x.user_id,x.is_included]));
- const visible=(members||[]).filter(m=>rosterMap.has(m.id)?rosterMap.get(m.id):!excludedFromActivityLog(m));
+ const visible=(members||[]).filter(m=>rosterMap.get(m.id)===true);
  const counts={};
  (attendance||[]).forEach(row=>{if(!counts[row.user_id])counts[row.user_id]={meeting:0,event:0,ride:0};if(counts[row.user_id][row.activity_type]!==undefined)counts[row.user_id][row.activity_type]++;});
  visible.sort((a,b)=>{
@@ -1594,7 +1594,7 @@ async function openActivityRosterEditor(mode){
  ]);
  if(error||rosterError){alert('Ne mogu da učitam članove: '+(error?.message||rosterError?.message));return;}
  const rosterMap=new Map((roster||[]).map(x=>[x.user_id,x.is_included]));
- const included=(members||[]).filter(m=>rosterMap.has(m.id)?rosterMap.get(m.id):!excludedFromActivityLog(m));
+ const included=(members||[]).filter(m=>rosterMap.get(m.id)===true);
  const candidates=(members||[]).filter(m=>mode==='add'?!included.some(x=>x.id===m.id):included.some(x=>x.id===m.id));
  const title=mode==='add'?'DODAJ ČLANA U EVIDENCIJU':'UKLONI ČLANA IZ EVIDENCIJE';
  const description=mode==='add'?'Izaberi članove koje želiš da uključiš u evidenciju aktivnosti.':'Izaberi članove koje želiš da ukloniš iz evidencije aktivnosti.';
