@@ -88,7 +88,7 @@
 .activity-member-row:active{transform:scale(.995);background:#24282d}
 .activity-member-row b{font-size:14px}
 .activity-member-total{min-width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:#4b171b;border:1px solid #783036;color:#ff9296;font-weight:800;font-size:16px}
-.activity-history-back{margin-bottom:15px}
+.activity-history-back{display:inline-flex;align-items:center;gap:6px;width:auto;min-height:0;margin:0 0 15px;padding:5px 2px;background:transparent;border:0;border-radius:0;color:#f1f1f1;font-size:14px;font-weight:800;letter-spacing:.3px;box-shadow:none;cursor:pointer}.activity-history-back:active{background:transparent;transform:scale(.98)}
 .activity-history-card{padding:20px;margin-bottom:12px;background:linear-gradient(145deg,#1b1e22,#111316);border:1px solid #30343a;border-radius:14px}
 .activity-history-card small{display:block;color:#a4a8ad;font-size:11px;margin-bottom:8px}
 .activity-history-card strong{font:800 36px 'Barlow Condensed',sans-serif;color:#fff}
@@ -1624,7 +1624,7 @@ async function openMemberActivityHistory(userId){
  const months=['Januar','Februar','Mart','April','Maj','Jun','Jul','Avgust','Septembar','Oktobar','Novembar','Decembar'];
  const joinedLabel=joinedAt?((months[Number(joinedAt.slice(5,7))-1]||'')+' '+joinedAt.slice(0,4)):'Nije uneto';
  const degreeLabel=details?.member_degree||'Nije određen';
- el.innerHTML=`<button class="btn secondary activity-history-back" onclick="loadActivityLog()">← NAZAD NA LISTU ČLANOVA</button>
+ el.innerHTML=`<button type="button" class="activity-history-back" onclick="loadActivityLog()" aria-label="Nazad na listu članova">← <span>NAZAD</span></button>
  <div class="activity-history-card"><small>ISTORIJA AKTIVNOSTI ČLANA</small><h2 style="font:800 26px 'Barlow Condensed',sans-serif;margin:0">${esc(fullName)}</h2>
  <div style="text-align:left;margin-top:12px;padding-top:11px;border-top:1px solid #34383e">
  <div style="font-size:11px;color:#ff777c;font-weight:800;letter-spacing:.7px;margin-bottom:8px">ČLANSTVO U KLUBU</div>
