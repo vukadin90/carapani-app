@@ -687,6 +687,7 @@ async function savePrivateGroupPoll(){
  const {error}=await db.from('private_chat_group_polls').insert({group_id:groupId,question,options,created_by:session.user.id});
  if(error){alert('Anketa nije kreirana: '+error.message);return;}
  await renderPrivateChatGroup();
+ db.functions.invoke('quick-service',{body:{kind:'group_poll',groupId,title:'Nova anketa u grupi '+(privateGroupName||''),body:(profile?.full_name||'Član kluba')+' je objavio/la novu anketu: '+question}}).then(({data,error})=>{if(error||data?.error)console.warn('Anketa je objavljena, ali push nije isporučen:',error?.message||data?.error);else console.log('Push ankete:',data);}).catch(pushErr=>console.warn('Greška pri slanju push obaveštenja za anketu:',pushErr));
 }
 async function votePrivateGroupPoll(pollId,choice){
  if(!privateGroupId||!session||typeof choice!=='string'||!choice.trim()||choice.length>60)return;
