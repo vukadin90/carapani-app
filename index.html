@@ -687,12 +687,14 @@ async function savePrivateGroupPoll(){
  const {error}=await db.from('private_chat_group_polls').insert({group_id:groupId,question,options,created_by:session.user.id});
  if(error){alert('Anketa nije kreirana: '+error.message);return;}
  await renderPrivateChatGroup();
- db.functions.invoke('quick-service',{body:{kind:'group_poll',groupId,title:'Nova anketa u grupi '+(privateGroupName||''),body:(profile?.full_name||'Član kluba')+' je objavio/la novu anketu: '+question}}).then(({data,error})=>{if(error||data?.error)console.warn('Anketa je objavljena, ali push nije isporučen:',error?.message||data?.error);else console.log('Push ankete:',data);}).catch(pushErr=>console.warn('Greška pri slanju push obaveštenja za anketu:',pushErr));
+ db.functions.invoke('quick-service',{body:{kind:'group_poll',groupId,title:'Nova anketa u grupi '+(privateGroupName||''),body:(profile?.full_name||'Član kluba')+' je objavio/la novu anketu: '+question}}).then(({data,error})=>{if(error||data?.error){console.error('Anketa je objavljena, ali push nije isporučen:',error?.message||data?.error);alert('Anketa je objavljena, ali push nije poslat: '+(error?.message||data?.error));}else{console.log('Rezultat push ankete:',data);if(!data?.sent)alert('Anketa je objavljena, ali nijedan push nije poslat. Proveri da li članovi imaju uključena obaveštenja.');else if(data.failed)alert('Push poslato na '+data.sent+' uređaja; neuspešno: '+data.failed+'.');}}).catch(pushErr=>{console.error('Greška pri slanju push obaveštenja za anketu:',pushErr);alert('Anketa je objavljena, ali slanje push obaveštenja nije uspelo: '+(pushErr.message||pushErr));});
 }
 async function votePrivateGroupPoll(pollId,choice){
- if(!privateGroupId||!session||typeof choice!=='string'||!choice.trim()||choice.length>60)return;
+ if(!privateGroupId||!session||typeof choice!=='string'||!choice.trim())return;
+ try{choice=decodeURIComponent(choice);}catch(_){ }
+ if(!choice.trim()||choice.length>60)return;
  const {error}=await db.from('private_chat_group_poll_votes').upsert({poll_id:pollId,user_id:session.user.id,choice,updated_at:new Date().toISOString()},{onConflict:'poll_id,user_id'});
- if(error){alert('Glas nije sačuvan: '+error.message);return;}
+ if(error){console.error('Glasanje nije sačuvano:',error);alert('Glas nije sačuvan: '+error.message);return;}
  await renderPrivateChatGroup();
 }
 let privateGroupMessageSending=false;
