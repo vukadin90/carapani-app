@@ -592,11 +592,9 @@ async function renderPrivateChatGroup(){
  const pollNames={};(pollProfiles||[]).forEach(p=>pollNames[p.id]=p.full_name||'Član kluba');
  const votesByPoll={};(pollVotes||[]).forEach(v=>{if(!votesByPoll[v.poll_id])votesByPoll[v.poll_id]=[];votesByPoll[v.poll_id].push(v);});
  const pollsHtml=(polls||[]).map(p=>{
-  const votes=votesByPoll[p.id]||[],yes=votes.filter(v=>v.choice==='DA'),no=votes.filter(v=>v.choice==='NE'),mine=votes.find(v=>v.user_id===session.user.id);
-  const voters=(choice,list)=>'<div style="margin-top:7px"><b style="font-size:11px;color:'+(choice==='DA'?'#78d69a':'#ff858a')+'">'+choice+' ('+list.length+')</b><div style="font-size:11px;color:#c4c8ce;line-height:1.6">'+(list.length?list.map(v=>esc(pollNames[v.user_id]||'Član kluba')).join(', '):'Još nema glasova')+'</div></div>';
-  const voteButton=(choice)=>'<button type="button" onclick="votePrivateGroupPoll(\''+p.id+'\',\''+choice+'\')" style="flex:1;padding:9px;border-radius:9px;border:1px solid '+(mine?.choice===choice?'#ff656b':'#555b63')+';background:'+(mine?.choice===choice?'#5c1821':'#24282e')+';color:#fff;font-weight:800">'+choice+(mine?.choice===choice?' ✓':'')+'</button>';
-  return '<div class="card" style="padding:13px;border:1px solid #555b63;background:#191c21"><div style="font-size:10px;color:#ff777c;font-weight:800;letter-spacing:.6px;margin-bottom:5px">📊 ANKETA</div><b style="font-size:15px">'+esc(p.question)+'</b><div style="display:flex;gap:8px;margin-top:11px">'+voteButton('DA')+voteButton('NE')+'</div><div style="margin-top:8px;font-size:11px;color:#aeb4bc">Ukupno glasova: <b style="color:#fff">'+votes.length+'</b>'+(mine?' · Твој глас: '+mine.choice:' · Nisi glasao')+'</div>'+voters('DA',yes)+voters('NE',no)+'</div>';
- }).join('');
+  const votes=votesByPoll[p.id]||[],options=Array.isArray(p.options)&&p.options.length?p.options:['DA','NE'],mine=votes.find(v=>v.user_id===session.user.id);
+  const optionsHtml=options.map(choice=>{const list=votes.filter(v=>v.choice===choice);const selected=mine?.choice===choice;const names=list.length?list.map(v=>esc(pollNames[v.user_id]||'Član kluba')).join(', '):'Još nema glasova';return '<div style="margin-top:8px"><button type="button" onclick="votePrivateGroupPoll(\''+p.id+'\',\''+encodeURIComponent(choice)+'\')" style="width:100%;padding:10px;border-radius:9px;border:1px solid '+(selected?'#ff656b':'#555b63')+';background:'+(selected?'#5c1821':'#24282e')+';color:#fff;font-weight:800">'+esc(choice)+(selected?' ✓':'')+'</button><div style="font-size:11px;color:#c4c8ce;margin-top:4px"><b>'+list.length+' гласа:</b> '+names+'</div></div>';}).join('');
+  return '<div class="card" style="padding:13px;border:1px solid #555b63;background:#191c21"><div style="font-size:10px;color:#ff777c;font-weight:800;letter-spacing:.6px;margin-bottom:5px">📊 АНКЕТА</div><b style="font-size:15px">'+esc(p.question)+'</b>'+optionsHtml+'<div style="margin-top:8px;font-size:11px;color:#aeb4bc">Укупно гласова: <b style="color:#fff">'+votes.length+'</b>'+(mine?' · Твој глас: '+esc(mine.choice):' · Ниси гласао')+'</div></div>'; }).join('');
  const pollsSection=pollsHtml?'<div style="margin:0 0 12px"><div style="font-size:11px;font-weight:800;color:#ff777c;letter-spacing:.7px;margin:4px 2px 8px">ANKETE</div>'+pollsHtml+'</div>':'';
  const messageIds=(rows||[]).map(m=>m.id);
  const {data:likes,error:likesError}=messageIds.length
@@ -676,16 +674,22 @@ async function showPrivateGroupMessageReads(messageId){
 function canCreatePrivateGroupPoll(){const id=session?.user?.id;const name=String(profile?.full_name||'').toLowerCase().trim();return !!session&&(['6a3c9df8-7f98-4575-8936-8c0bdab23dfe','b3847ad7-06b4-4df6-9273-191ba5cfc705'].includes(id)||name==='vukadin'||name==='goran srećković'||name==='goran sreckovic');}
 async function createPrivateGroupPoll(){
  if(!privateGroupId||!session||!profile?.approved||!canCreatePrivateGroupPoll()){alert('Samo Vukadin i Goran Srećković mogu da postavljaju ankete.');return;}
- const question=prompt('Unesi pitanje ankete (npr. DODELJIVANJE BOJA MILOŠU?):');
- if(question===null)return;
- if(question.trim().length<3||question.trim().length>200){alert('Pitanje mora imati od 3 do 200 karaktera.');return;}
+ modal('<div style="display:flex;flex-direction:column;gap:16px;min-height:75vh"><div style="display:flex;align-items:center;justify-content:space-between"><h2 style="margin:0">NOVA ANKETA</h2><button class="btn secondary" type="button" onclick="renderPrivateChatGroup()">✕</button></div><div><label for="groupPollQuestion" style="display:block;font-weight:800;margin-bottom:7px">OPIS ANKETE</label><textarea id="groupPollQuestion" class="field" rows="4" maxlength="200" placeholder="Unesi pitanje ili opis ankete…"></textarea></div><div><div style="font-weight:800;margin-bottom:8px">OPCIJE GLASANJA</div><input id="groupPollOption1" class="field" maxlength="60" value="DA" placeholder="Opcija 1" style="margin-bottom:9px"><input id="groupPollOption2" class="field" maxlength="60" value="NE" placeholder="Opcija 2" style="margin-bottom:9px"><input id="groupPollOption3" class="field" maxlength="60" placeholder="Opcija 3 (opciono)"></div><div class="muted">Unesi dve ili tri opcije. Svaki član može da glasa za jednu opciju.</div><div style="margin-top:auto;display:flex;gap:10px"><button class="btn secondary" type="button" onclick="renderPrivateChatGroup()" style="flex:1">OTKAŽI</button><button class="btn" type="button" onclick="savePrivateGroupPoll()" style="flex:1">OBJAVI ANKETU</button></div></div>',true);
+}
+async function savePrivateGroupPoll(){
+ if(!privateGroupId||!session||!canCreatePrivateGroupPoll())return;
+ const question=document.getElementById('groupPollQuestion')?.value.trim();
+ const options=[1,2,3].map(n=>document.getElementById('groupPollOption'+n)?.value.trim()||'').filter(Boolean);
+ if(!question||question.length<3){alert('Unesi opis ankete (najmanje 3 karaktera).');return;}
+ if(options.length<2||options.length>3){alert('Unesi dve ili tri opcije glasanja.');return;}
+ if(options.some(x=>x.length>60)||new Set(options.map(x=>x.toLowerCase())).size!==options.length){alert('Opcije moraju biti različite i kraće od 60 karaktera.');return;}
  const groupId=privateGroupId;
- const {error}=await db.from('private_chat_group_polls').insert({group_id:groupId,question:question.trim(),created_by:session.user.id});
+ const {error}=await db.from('private_chat_group_polls').insert({group_id:groupId,question,options,created_by:session.user.id});
  if(error){alert('Anketa nije kreirana: '+error.message);return;}
  await renderPrivateChatGroup();
 }
 async function votePrivateGroupPoll(pollId,choice){
- if(!privateGroupId||!session||!['DA','NE'].includes(choice))return;
+ if(!privateGroupId||!session||typeof choice!=='string'||!choice.trim()||choice.length>60)return;
  const {error}=await db.from('private_chat_group_poll_votes').upsert({poll_id:pollId,user_id:session.user.id,choice,updated_at:new Date().toISOString()},{onConflict:'poll_id,user_id'});
  if(error){alert('Glas nije sačuvan: '+error.message);return;}
  await renderPrivateChatGroup();
