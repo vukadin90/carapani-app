@@ -673,7 +673,7 @@ async function showPrivateGroupMessageReads(messageId){
  host.querySelector('.group-likers-overlay')?.remove();
  host.insertAdjacentHTML('beforeend','<div class="group-likers-overlay" onclick="if(event.target===this)closePrivateGroupLikersOverlay()"><div class="group-likers-popup"><button class="group-likers-close" type="button" aria-label="Zatvori" onclick="closePrivateGroupLikersOverlay()">×</button><h3 style="margin:0 0 8px;font:700 20px Barlow Condensed">PREGLED PORUKE</h3><div class="muted">'+seen.length+' od '+eligible.length+' članova je pregledalo poruku</div><div class="group-likers-list">'+section('PREGLEDALI',seen)+section('NISU PREGLEDALI',unseen)+'</div></div></div>');
 }
-function canCreatePrivateGroupPoll(){return !!session&&['6a3c9df8-7f98-4575-8936-8c0bdab23dfe','b3847ad7-06b4-4df6-9273-191ba5cfc705'].includes(session.user.id);}
+function canCreatePrivateGroupPoll(){const id=session?.user?.id;const name=String(profile?.full_name||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().trim();return !!session&&(['6a3c9df8-7f98-4575-8936-8c0bdab23dfe','b3847ad7-06b4-4df6-9273-191ba5cfc705'].includes(id)||name==='vukadin'||name==='goran srećković'||name==='goran sreckovic');}
 async function createPrivateGroupPoll(){
  if(!privateGroupId||!session||!profile?.approved||!canCreatePrivateGroupPoll()){alert('Samo Vukadin i Goran Srećković mogu da postavljaju ankete.');return;}
  const question=prompt('Unesi pitanje ankete (npr. DODELJIVANJE BOJA MILOŠU?):');
