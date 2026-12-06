@@ -595,7 +595,8 @@ async function renderPrivateChatGroup(){
  const pollCards=(polls||[]).map(p=>{
   const votes=votesByPoll[p.id]||[],options=Array.isArray(p.options)&&p.options.length?p.options:['DA','NE'],mine=votes.find(v=>v.user_id===session.user.id);
   const optionsHtml=options.map(choice=>{const list=votes.filter(v=>v.choice===choice);const selected=mine?.choice===choice;const names=list.length?list.map(v=>esc(pollNames[v.user_id]||'Član kluba')).join(', '):'Još nema glasova';return '<div style="margin-top:8px"><button type="button" onclick="votePrivateGroupPoll(\''+p.id+'\',\''+encodeURIComponent(choice)+'\')" style="width:100%;padding:10px;border-radius:9px;border:1px solid '+(selected?'#ff656b':'#555b63')+';background:'+(selected?'#5c1821':'#24282e')+';color:#fff;font-weight:800">'+esc(choice)+(selected?' ✓':'')+'</button><div style="font-size:11px;color:#c4c8ce;margin-top:4px"><b>'+list.length+' гласа:</b> '+names+'</div></div>';}).join('');
-  return '<div class="card" style="padding:13px;border:1px solid #555b63;background:#191c21"><div style="font-size:10px;color:#ff777c;font-weight:800;letter-spacing:.6px;margin-bottom:5px">📊 АНКЕТА · '+date(p.created_at)+'</div><b style="font-size:15px">'+esc(p.question)+'</b>'+optionsHtml+'</div>'; });
+  const canDelete=(p.created_by===session.user.id)||canCreatePrivateGroupPoll();
+  return '<div class="card" style="position:relative;padding:13px 46px 13px 13px;border:1px solid #555b63;background:#191c21"><div style="font-size:10px;color:#ff777c;font-weight:800;letter-spacing:.6px;margin-bottom:5px">📊 АНКЕТА · '+date(p.created_at)+'</div>'+(canDelete?'<button type="button" aria-label="Obriši anketu" title="Obriši anketu" onclick="deletePrivateGroupPoll(\\''+p.id+'\\')" style="position:absolute;top:9px;right:9px;width:30px;height:30px;border:0;border-radius:50%;background:#3a2024;color:#fff;font-size:21px;line-height:1">×</button>':'')+'<b style="font-size:15px">'+esc(p.question)+'</b>'+optionsHtml+'</div>'; });
  const messageIds=(rows||[]).map(m=>m.id);
  const {data:likes,error:likesError}=messageIds.length
   ?await db.from('private_chat_group_message_likes').select('message_id,user_id').in('message_id',messageIds)
@@ -690,6 +691,14 @@ async function savePrivateGroupPoll(){
  if(error){alert('Anketa nije kreirana: '+error.message);return;}
  await renderPrivateChatGroup();
  db.functions.invoke('quick-service',{body:{kind:'group_poll',groupId,title:'Nova anketa u grupi '+(privateGroupName||''),body:(profile?.full_name||'Član kluba')+' je objavio/la novu anketu: '+question}}).then(({data,error})=>{if(error||data?.error){console.error('Anketa je objavljena, ali push nije isporučen:',error?.message||data?.error);alert('Anketa je objavljena, ali push nije poslat: '+(error?.message||data?.error));}else{console.log('Rezultat push ankete:',data);if(!data?.sent)alert('Anketa je objavljena, ali nijedan push nije poslat. Proveri da li članovi imaju uključena obaveštenja.');else if(data.failed)alert('Push poslato na '+data.sent+' uređaja; neuspešno: '+data.failed+'.');}}).catch(pushErr=>{console.error('Greška pri slanju push obaveštenja za anketu:',pushErr);alert('Anketa je objavljena, ali slanje push obaveštenja nije uspelo: '+(pushErr.message||pushErr));});
+}
+async function deletePrivateGroupPoll(pollId){
+ if(!session||!privateGroupId)return;
+ if(!confirm('Da li sigurno želiš da obrišeš ovu anketu? Svi glasovi za nju biće obrisani.'))return;
+ const {error}=await db.from('private_chat_group_polls').delete().eq('id',pollId).eq('group_id',privateGroupId);
+ if(error){alert('Anketa nije obrisana: '+error.message);return;}
+ await renderPrivateChatGroup();
+ await updatePrivateUnreadBadge();
 }
 async function votePrivateGroupPoll(pollId,choice){
  if(!privateGroupId||!session||typeof choice!=='string'||!choice.trim())return;
