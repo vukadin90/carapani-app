@@ -567,7 +567,7 @@ async function openPrivateChatGroup(groupId,groupName){
  if(!session||!profile?.approved)return;
  if(privateChannel){db.removeChannel(privateChannel);privateChannel=null;}
  privatePeerId=null;privateGroupId=groupId;privateGroupName=groupName||'Grupa';
- privateChannel=db.channel('private-group-'+groupId+'-'+session.user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'private_chat_group_messages',filter:'group_id=eq.'+groupId},()=>{if(privateGroupId===groupId)renderPrivateChatGroup();}).on('postgres_changes',{event:'*',schema:'public',table:'private_chat_group_message_likes'},()=>{if(privateGroupId===groupId)renderPrivateChatGroup();}).on('postgres_changes',{event:'INSERT',schema:'public',table:'private_chat_group_message_reads',filter:'group_id=eq.'+groupId},()=>{if(privateGroupId===groupId)renderPrivateChatGroup();}).subscribe();
+ privateChannel=db.channel('private-group-'+groupId+'-'+session.user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'private_chat_group_messages',filter:'group_id=eq.'+groupId},()=>{if(privateGroupId===groupId)renderPrivateChatGroup();}).on('postgres_changes',{event:'*',schema:'public',table:'private_chat_group_message_likes'},()=>{if(privateGroupId===groupId)renderPrivateChatGroup();}).on('INSERT',{event:'*',schema:'public',table:'private_chat_group_message_reads',filter:'group_id=eq.'+groupId},()=>{if(privateGroupId===groupId)renderPrivateChatGroup();}).on('postgres_changes',{event:'*',schema:'public',table:'private_chat_group_polls',filter:'group_id=eq.'+groupId},()=>{if(privateGroupId===groupId)renderPrivateChatGroup();}).on('postgres_changes',{event:'*',schema:'public',table:'private_chat_group_poll_votes'},()=>{if(privateGroupId===groupId)renderPrivateChatGroup();}).subscribe();
  await renderPrivateChatGroup();
 }
 async function renderPrivateChatGroup(){
@@ -577,6 +577,30 @@ async function renderPrivateChatGroup(){
   db.from('private_chat_group_members').select('user_id').eq('group_id',privateGroupId)
  ]);
  if(error||membersError){alert('Ne mogu da učitam grupu: '+(error||membersError).message);return;}
+ const [{data:polls,error:pollsError},{data:members,error:membersError}]=await Promise.all([
+  db.from('private_chat_group_polls').select('id,question,created_by,created_at').eq('group_id',privateGroupId).order('created_at',{ascending:false}),
+  db.from('private_chat_group_members').select('user_id').eq('group_id',privateGroupId)
+ ]);
+ if(pollsError||membersError){alert('Ne mogu da učitam ankete: '+(pollsError||membersError).message);return;}
+ const pollIds=(polls||[]).map(p=>p.id);
+ const {data:pollVotes,error:pollVotesError}=pollIds.length
+  ?await db.from('private_chat_group_poll_votes').select('poll_id,user_id,choice').in('poll_id',pollIds)
+  :{data:[],error:null};
+ if(pollVotesError){alert('Ne mogu da učitam glasove: '+pollVotesError.message);return;}
+ const pollProfileIds=[...new Set([...(polls||[]).map(p=>p.created_by),...(pollVotes||[]).map(v=>v.user_id)])];
+ const {data:pollProfiles,error:pollProfilesError}=pollProfileIds.length
+  ?await db.from('profiles').select('id,full_name').in('id',pollProfileIds)
+  :{data:[],error:null};
+ if(pollProfilesError){console.warn('Imena članova za ankete nisu učitana:',pollProfilesError.message);}
+ const pollNames={};(pollProfiles||[]).forEach(p=>pollNames[p.id]=p.full_name||'Član kluba');
+ const votesByPoll={};(pollVotes||[]).forEach(v=>{if(!votesByPoll[v.poll_id])votesByPoll[v.poll_id]=[];votesByPoll[v.poll_id].push(v);});
+ const pollsHtml=(polls||[]).map(p=>{
+  const votes=votesByPoll[p.id]||[],yes=votes.filter(v=>v.choice==='DA'),no=votes.filter(v=>v.choice==='NE'),mine=votes.find(v=>v.user_id===session.user.id);
+  const voters=(choice,list)=>'<div style="margin-top:7px"><b style="font-size:11px;color:'+(choice==='DA'?'#78d69a':'#ff858a')+'">'+choice+' ('+list.length+')</b><div style="font-size:11px;color:#c4c8ce;line-height:1.6">'+(list.length?list.map(v=>esc(pollNames[v.user_id]||'Član kluba')).join(', '):'Još nema glasova')+'</div></div>';
+  const voteButton=(choice)=>'<button type="button" onclick="votePrivateGroupPoll(\''+p.id+'\',\''+choice+'\')" style="flex:1;padding:9px;border-radius:9px;border:1px solid '+(mine?.choice===choice?'#ff656b':'#555b63')+';background:'+(mine?.choice===choice?'#5c1821':'#24282e')+';color:#fff;font-weight:800">'+choice+(mine?.choice===choice?' ✓':'')+'</button>';
+  return '<div class="card" style="padding:13px;border:1px solid #555b63;background:#191c21"><div style="font-size:10px;color:#ff777c;font-weight:800;letter-spacing:.6px;margin-bottom:5px">📊 ANKETA</div><b style="font-size:15px">'+esc(p.question)+'</b><div style="display:flex;gap:8px;margin-top:11px">'+voteButton('DA')+voteButton('NE')+'</div><div style="margin-top:8px;font-size:11px;color:#aeb4bc">Ukupno glasova: <b style="color:#fff">'+votes.length+'</b>'+(mine?' · Твој глас: '+mine.choice:' · Nisi glasao')+'</div>'+voters('DA',yes)+voters('NE',no)+'</div>';
+ }).join('');
+ const pollsSection=pollsHtml?'<div style="margin:0 0 12px"><div style="font-size:11px;font-weight:800;color:#ff777c;letter-spacing:.7px;margin:4px 2px 8px">ANKETE</div>'+pollsHtml+'</div>':'';
  const messageIds=(rows||[]).map(m=>m.id);
  const {data:likes,error:likesError}=messageIds.length
   ?await db.from('private_chat_group_message_likes').select('message_id,user_id').in('message_id',messageIds)
@@ -602,7 +626,7 @@ async function renderPrivateChatGroup(){
  const senders={};(profiles||[]).forEach(p=>senders[p.id]={name:p.full_name||'Član kluba',avatar:p.avatar_url||''});
  const readsByMessage={};(receiptRows||[]).forEach(r=>{if(!readsByMessage[r.message_id])readsByMessage[r.message_id]=[];readsByMessage[r.message_id].push(r.user_id);});
  const body=(rows||[]).map(m=>{const sender=senders[m.sender_id]||{name:'Član kluba',avatar:''};const mine=m.sender_id===session.user.id;const avatar=sender.avatar?'<img class="group-message-avatar" src="'+esc(sender.avatar)+'" alt="'+esc(sender.name)+'" loading="lazy">':'<div class="group-message-avatar group-message-avatar-fallback">'+esc(sender.name.slice(0,1).toUpperCase())+'</div>';const liked=!!likedByMe[m.id],count=likeCounts[m.id]||0;const likeButton='<button class="group-message-like '+(liked?'liked':'')+'" type="button" title="'+(liked?'Ukloni lajk':'Lajkuj poruku')+'" aria-label="'+(liked?'Ukloni lajk':'Lajkuj poruku')+'" onclick="togglePrivateGroupMessageLike('+m.id+','+liked+')"><span>♥</span>'+(count?'<small>'+count+'</small>':'')+'</button>';const likeNames=count?'<button class="group-message-like-names" type="button" title="Pogledaj ko je lajkovao" onclick="showPrivateGroupMessageLikes('+m.id+')">'+count+' '+(count===1?'lajk':'lajkova')+'</button>':'';const readerIds=(readsByMessage[m.id]||[]).filter(id=>id!==m.sender_id);const totalReaders=memberIds.filter(id=>id!==m.sender_id).length;const readLabel='Pregledano '+readerIds.length+'/'+totalReaders;const readLink='<button class="group-message-read-names" type="button" onclick="showPrivateGroupMessageReads('+m.id+')">'+esc(readLabel)+' · Vidi ko</button>';return '<div class="group-message-row '+(mine?'sent':'received')+'">'+avatar+'<div style="min-width:0;max-width:min(82%,520px)"><div class="private-chat-bubble '+(mine?'sent':'received')+'"><b style="font-size:11px">'+esc(sender.name)+'</b><div class="bubble-text">'+esc(m.message)+'</div><small class="bubble-time">'+date(m.created_at)+'</small></div>'+readLink+'</div><div class="group-message-reactions">'+likeButton+likeNames+'</div></div>';}).join('')||'<div class="empty">Još nema poruka. Započni dogovor!</div>';
- modal('<div class="private-chat-header"><button class="btn secondary" type="button" onclick="openPrivateInbox()">‹ Poruke</button><h3>'+esc(privateGroupName)+'</h3>'+(isAdmin?'<button class="btn secondary" type="button" onclick="managePrivateChatGroup(\''+privateGroupId+'\')">⚙</button>':'')+'</div><div class="muted" style="margin-bottom:8px">'+memberIds.length+' članova · Privatna grupa</div><div id="groupConversationMessages" class="private-chat-messages" style="flex:1;min-height:0;max-height:none;overflow-y:auto;margin-bottom:170px">'+body+'</div><div class="chat-composer"><textarea id="groupMessageInput" class="field" rows="2" maxlength="2000" placeholder="Napiši poruku grupi…"></textarea><button class="btn" id="groupSendButton" onclick="sendPrivateChatGroupMessage()">POŠALJI</button></div>',true);
+ modal('<div class="private-chat-header"><button class="btn secondary" type="button" onclick="openPrivateInbox()">‹ Poruke</button><h3>'+esc(privateGroupName)+'</h3>'+(isAdmin?'<button class="btn secondary" type="button" onclick="managePrivateChatGroup(\''+privateGroupId+'\')">⚙</button>':'')+'</div><div class="muted" style="margin-bottom:8px">'+memberIds.length+' članова · Privatna grupa</div><div id="groupConversationMessages" class="private-chat-messages" style="flex:1;min-height:0;max-height:none;overflow-y:auto;margin-bottom:170px">'+pollsSection+body+'</div><div class="chat-composer"><textarea id="groupMessageInput" class="field" rows="2" maxlength="2000" placeholder="Napiši poruku grupi…"></textarea><div style="display:flex;gap:7px;align-items:stretch"><button class="btn secondary" type="button" onclick="createPrivateGroupPoll()" style="padding:8px 10px;white-space:nowrap">📊 ANKETA</button><button class="btn" id="groupSendButton" onclick="sendPrivateChatGroupMessage()">POŠALJI</button></div></div>',true);
  const box=$('groupConversationMessages');if(box)box.scrollTop=box.scrollHeight;
 }
 async function togglePrivateGroupMessageLike(messageId,alreadyLiked){
@@ -651,6 +675,22 @@ async function showPrivateGroupMessageReads(messageId){
  if(!host)return;
  host.querySelector('.group-likers-overlay')?.remove();
  host.insertAdjacentHTML('beforeend','<div class="group-likers-overlay" onclick="if(event.target===this)closePrivateGroupLikersOverlay()"><div class="group-likers-popup"><button class="group-likers-close" type="button" aria-label="Zatvori" onclick="closePrivateGroupLikersOverlay()">×</button><h3 style="margin:0 0 8px;font:700 20px Barlow Condensed">PREGLED PORUKE</h3><div class="muted">'+seen.length+' od '+eligible.length+' članova je pregledalo poruku</div><div class="group-likers-list">'+section('PREGLEDALI',seen)+section('NISU PREGLEDALI',unseen)+'</div></div></div>');
+}
+async function createPrivateGroupPoll(){
+ if(!privateGroupId||!session||!profile?.approved)return;
+ const question=prompt('Unesi pitanje ankete (npr. DODELJIVANJE BOJA MILOŠU?):');
+ if(question===null)return;
+ if(question.trim().length<3||question.trim().length>200){alert('Pitanje mora imati od 3 do 200 karaktera.');return;}
+ const groupId=privateGroupId;
+ const {error}=await db.from('private_chat_group_polls').insert({group_id:groupId,question:question.trim(),created_by:session.user.id});
+ if(error){alert('Anketa nije kreirana: '+error.message);return;}
+ await renderPrivateChatGroup();
+}
+async function votePrivateGroupPoll(pollId,choice){
+ if(!privateGroupId||!session||!['DA','NE'].includes(choice))return;
+ const {error}=await db.from('private_chat_group_poll_votes').upsert({poll_id:pollId,user_id:session.user.id,choice,updated_at:new Date().toISOString()},{onConflict:'poll_id,user_id'});
+ if(error){alert('Glas nije sačuvan: '+error.message);return;}
+ await renderPrivateChatGroup();
 }
 let privateGroupMessageSending=false;
 async function sendPrivateChatGroupMessage(){
