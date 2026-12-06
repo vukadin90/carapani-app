@@ -577,7 +577,7 @@ async function renderPrivateChatGroup(){
   db.from('private_chat_group_members').select('user_id').eq('group_id',privateGroupId)
  ]);
  if(error||membersError){alert('Ne mogu da učitam grupu: '+(error||membersError).message);return;}
- const {data:polls,error:pollsError}=await db.from('private_chat_group_polls').select('id,question,created_by,created_at').eq('group_id',privateGroupId).order('created_at',{ascending:false});
+ const {data:polls,error:pollsError}=await db.from('private_chat_group_polls').select('id,question,options,created_by,created_at').eq('group_id',privateGroupId).order('created_at',{ascending:false});
  if(pollsError){alert('Ne mogu da učitam ankete: '+pollsError.message);return;}
  const pollIds=(polls||[]).map(p=>p.id);
  const {data:pollVotes,error:pollVotesError}=pollIds.length
