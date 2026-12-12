@@ -1786,7 +1786,7 @@ async function saveActivityAttendance(){
  if(toRemove.length){const {error}=await db.from('club_activity_attendance').delete().eq('activity_type',type).eq('activity_id',String(id)).in('user_id',toRemove);if(error){alert('Nije moguće ažurirati evidenciju: '+error.message);return;}}
  if(toAdd.length){const rows=toAdd.map(user_id=>({activity_type:type,activity_id:String(id),user_id,marked_by:session.user.id}));const {error}=await db.from('club_activity_attendance').insert(rows);if(error){alert('Prisustvo nije sačuvano: '+error.message);return;}}
  closeModal();alert('Prisustvo je uspešno sačuvano.');await loadActivityLog();
- if(type==='meeting')await loadMeetings();else if(type==='event')await loadEvents();else await loadRides();
+ if(type==='meeting'){if(typeof loadMeetings==='function')await loadMeetings();}else if(type==='event')await loadEvents();else await loadRides();
 }
 
 async function loadActivityLog(){
