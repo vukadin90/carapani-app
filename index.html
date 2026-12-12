@@ -1749,6 +1749,46 @@ function excludedFromActivityLog(member){
  const rank=String(member?.club_rank||'').trim().toLocaleLowerCase('sr-RS');
  return ['gost kluba','podrška kluba','podmladak kluba','podpredsednik chapter istok'].includes(rank);
 }
+async function openAttendanceEditor(type,id,title){
+ if(!isAdmin){alert('Samo administrator može evidentirati prisustvo.');return;}
+ const {data:existing,error:existingError}=await db.from('club_activity_attendance').select('user_id').eq('activity_type',type).eq('activity_id',String(id));
+ if(existingError){alert('Ne mogu da učitam postojeće prisustvo: '+existingError.message);return;}
+ let candidateIds=[];
+ if(type==='meeting'){
+  const {data,error}=await db.from('profiles').select('id').eq('approved',true);
+  if(error){alert('Ne mogu da učitam članove: '+error.message);return;}
+  candidateIds=(data||[]).map(x=>x.id);
+ }else{
+  const {data:voteRows,error}=await db.from('post_votes').select('user_id').eq('post_type',type).eq('post_id',String(id)).eq('choice','yes');
+  if(error){alert('Ne mogu da učitam članove koji su glasali za dolazak: '+error.message);return;}
+  candidateIds=(voteRows||[]).map(x=>x.user_id);
+ }
+ candidateIds=[...new Set([...candidateIds,...(existing||[]).map(x=>x.user_id)])];
+ if(!candidateIds.length){modal('<button class="close" onclick="closeModal()">Zatvori ✕</button><h3>EVIDENCIJA PRISUSTVA</h3><p class="muted">Nema članova koji su glasali za dolazak na ovu aktivnost.</p>');return;}
+ const {data:members,error}=await db.from('profiles').select('id,full_name,club_rank').eq('approved',true).in('id',candidateIds);
+ if(error){alert('Ne mogu da učitam članove: '+error.message);return;}
+ const eligible=(members||[]).filter(m=>!excludedFromActivityLog(m)).sort((a,b)=>(a.full_name||'').localeCompare(b.full_name||'','sr'));
+ const checked=new Set((existing||[]).map(x=>x.user_id));
+ const list=eligible.length?eligible.map(m=>'<label style="display:flex;align-items:center;gap:10px;padding:11px 5px;border-bottom:1px solid #30343a;font-size:13px"><input type="checkbox" data-attendance-user="'+esc(m.id)+'" '+(checked.has(m.id)?'checked':'')+' style="width:19px;height:19px;accent-color:#d9272e">'+esc(m.full_name||'Član kluba')+'</label>').join(''):'<p class="muted">Nema članova za evidentiranje.</p>';
+ const note=type==='meeting'?'Za sastanak su prikazani svi odobreni članovi koji nisu izuzeti po činu.':'Prikazani su samo članovi koji su glasali IDEM/VOZIM, kao i ranije evidentirani članovi. Oni koji nisu čekirani neće biti uračunati kao prisutni.';
+ modal('<div id="attendanceEditor" data-type="'+esc(type)+'" data-id="'+esc(id)+'" data-title="'+esc(title)+'"><button class="close" onclick="closeModal()">Zatvori ✕</button><h3>EVIDENCIJA PRISUSTVA</h3><h4 style="margin:0 0 8px">'+esc(title)+'</h4><p class="muted">'+note+'</p><div style="max-height:48vh;overflow-y:auto;border-top:1px solid #30343a;margin-top:10px">'+list+'</div><div class="actions"><button class="btn" style="width:100%" onclick="saveActivityAttendance()">SAČUVAJ PRISUSTVO</button></div></div>');
+}
+async function saveActivityAttendance(){
+ if(!isAdmin){alert('Samo administrator može sačuvati prisustvo.');return;}
+ const root=$('attendanceEditor');if(!root)return;
+ const type=root.dataset.type,id=root.dataset.id;
+ const selected=[...root.querySelectorAll('input[data-attendance-user]:checked')].map(x=>x.dataset.attendanceUser);
+ const {data:current,error:readError}=await db.from('club_activity_attendance').select('user_id').eq('activity_type',type).eq('activity_id',String(id));
+ if(readError){alert('Ne mogu da proverim postojeću evidenciju: '+readError.message);return;}
+ const currentIds=(current||[]).map(x=>x.user_id);
+ const toAdd=selected.filter(x=>!currentIds.includes(x));
+ const toRemove=currentIds.filter(x=>!selected.includes(x));
+ if(toRemove.length){const {error}=await db.from('club_activity_attendance').delete().eq('activity_type',type).eq('activity_id',String(id)).in('user_id',toRemove);if(error){alert('Nije moguće ažurirati evidenciju: '+error.message);return;}}
+ if(toAdd.length){const rows=toAdd.map(user_id=>({activity_type:type,activity_id:String(id),user_id,marked_by:session.user.id}));const {error}=await db.from('club_activity_attendance').insert(rows);if(error){alert('Prisustvo nije sačuvano: '+error.message);return;}}
+ closeModal();alert('Prisustvo je uspešno sačuvano.');await loadActivityLog();
+ if(type==='meeting')await loadMeetings();else if(type==='event')await loadEvents();else await loadRides();
+}
+
 async function loadActivityLog(){
  const el=$('activityLogContent');if(!el)return;
  if(!(await isActivityRosterMember())){alert('Evidenciju aktivnosti mogu da vide samo članovi koje je administrator dodao na listu.');showPage('home');return;}
