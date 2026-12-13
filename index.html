@@ -1770,15 +1770,25 @@ async function openAttendanceEditor(type,id,title){
 async function saveActivityAttendance(){
  if(!isAdmin){alert('Samo administrator može sačuvati prisustvo.');return;}
  const root=$('attendanceEditor');if(!root)return;
- const type=root.dataset.type,id=root.dataset.id;
+ const type=root.dataset.type,id=root.dataset.id,title=root.dataset.title||'Aktivnost';
  const selected=[...root.querySelectorAll('input[data-attendance-user]:checked')].map(x=>x.dataset.attendanceUser);
+ const source={event:{table:'club_events',columns:'title,starts_at',date:'starts_at'},meeting:{table:'club_meetings',columns:'title,starts_at',date:'starts_at'},ride:{table:'rides',columns:'title,ride_date',date:'ride_date'}}[type];
+ if(!source){alert('Nepoznata vrsta aktivnosti.');return;}
+ const {data:activity,error:activityError}=await db.from(source.table).select(source.columns).eq('id',String(id)).maybeSingle();
+ if(activityError){alert('Ne mogu da sačuvam podatke o aktivnosti: '+activityError.message);return;}
+ const savedTitle=activity?.title||title;
+ const savedDate=activity?.[source.date]?String(activity[source.date]):'';
  const {data:current,error:readError}=await db.from('club_activity_attendance').select('user_id').eq('activity_type',type).eq('activity_id',String(id));
  if(readError){alert('Ne mogu da proverim postojeću evidenciju: '+readError.message);return;}
  const currentIds=(current||[]).map(x=>x.user_id);
  const toAdd=selected.filter(x=>!currentIds.includes(x));
  const toRemove=currentIds.filter(x=>!selected.includes(x));
  if(toRemove.length){const {error}=await db.from('club_activity_attendance').delete().eq('activity_type',type).eq('activity_id',String(id)).in('user_id',toRemove);if(error){alert('Nije moguće ažurirati evidenciju: '+error.message);return;}}
- if(toAdd.length){const rows=toAdd.map(user_id=>({activity_type:type,activity_id:String(id),user_id,marked_by:session.user.id}));const {error}=await db.from('club_activity_attendance').insert(rows);if(error){alert('Prisustvo nije sačuvano: '+error.message);return;}}
+ if(selected.length){
+  const {error}=await db.from('club_activity_attendance').update({activity_title:savedTitle,activity_date:savedDate||null}).eq('activity_type',type).eq('activity_id',String(id)).in('user_id',selected);
+  if(error){alert('Nije moguće sačuvati naziv i datum aktivnosti: '+error.message);return;}
+ }
+ if(toAdd.length){const rows=toAdd.map(user_id=>({activity_type:type,activity_id:String(id),user_id,marked_by:session.user.id,activity_title:savedTitle,activity_date:savedDate||null}));const {error}=await db.from('club_activity_attendance').insert(rows);if(error){alert('Prisustvo nije sačuvano: '+error.message);return;}}
  closeModal();alert('Prisustvo je uspešno sačuvano.');await loadActivityLog();
  if(type==='meeting'){if(typeof loadMeetings==='function')await loadMeetings();}else if(type==='event')await loadEvents();else await loadRides();
 }
@@ -1872,7 +1882,7 @@ async function openMemberActivityItems(type,userId,fullName){
  }[type];
  if(!config){alert('Nepoznata vrsta aktivnosti.');return;}
  el.innerHTML='<div class="muted">Učitavanje prisustava…</div>';
- const {data:attendance,error}=await db.from('club_activity_attendance').select('activity_id,created_at').eq('user_id',userId).eq('activity_type',type).order('created_at',{ascending:false});
+ const {data:attendance,error}=await db.from('club_activity_attendance').select('activity_id,created_at,activity_title,activity_date').eq('user_id',userId).eq('activity_type',type).order('created_at',{ascending:false});
  if(error){el.innerHTML='<div class="empty">Ne mogu da učitam prisustva: '+esc(error.message)+'</div>';return;}
  const rows=attendance||[];
  if(!rows.length){el.innerHTML='<button type="button" class="activity-history-back" onclick="openMemberActivityHistory(\''+esc(userId)+'\')">← NAZAD NA ČLANA</button><div class="empty">Nema evidentiranih prisustava za ovu kategoriju.</div>';return;}
@@ -1887,9 +1897,10 @@ async function openMemberActivityItems(type,userId,fullName){
  };
  const items=rows.map(row=>{
   const item=byId.get(String(row.activity_id));
-  if(!item)return '<div class="activity-history-card"><small>AKTIVNOST NIJE DOSTUPNA</small><strong style="font-size:18px">Objava je možda obrisana</strong><p class="muted">Prisustvo je sačuvano, ali povezani događaj više nije dostupan.</p></div>';
-  const dateValue=type==='ride'?item.ride_date:item.starts_at;
-  return '<div class="activity-history-card"><small>'+config.label+'</small><h3 style="font:800 21px \'Barlow Condensed\',sans-serif;margin:0 0 8px">'+esc(item.title||'Bez naslova')+'</h3><div class="muted">📅 '+dateLabel(dateValue)+'</div></div>';
+  const activityTitle=item?.title||row.activity_title;
+  const dateValue=(type==='ride'?item?.ride_date:item?.starts_at)||row.activity_date;
+  if(!activityTitle&&!dateValue)return '<div class="activity-history-card"><small>AKTIVNOST NIJE DOSTUPNA</small><strong style="font-size:18px">Podaci nisu sačuvani</strong><p class="muted">Prisustvo je evidentirano, ali naziv i datum nisu bili sačuvani pre brisanja objave.</p></div>';
+  return '<div class="activity-history-card"><small>'+config.label+(item?'':' · OBRISANA OBJAVA')+'</small><h3 style="font:800 21px \'Barlow Condensed\',sans-serif;margin:0 0 8px">'+esc(activityTitle||'Aktivnost')+'</h3><div class="muted">📅 '+dateLabel(dateValue)+'</div></div>';
  }).join('');
  el.innerHTML='<button type="button" class="activity-history-back" onclick="openMemberActivityHistory(\''+esc(userId)+'\')">← NAZAD NA ČLANA</button><div class="activity-history-card"><small>ISTORIJA · '+config.label+'</small><h2 style="font:800 24px \'Barlow Condensed\',sans-serif;margin:0">'+esc(fullName||'Član kluba')+'</h2><p class="muted">Ukupno evidentiranih prisustava: '+rows.length+'</p></div>'+items;
  window.scrollTo(0,0);
