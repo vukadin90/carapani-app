@@ -1865,6 +1865,37 @@ async function openMemberActivityHistory(userId){
  ${isAdmin?'<div style="margin-top:14px"><button type="button" class="btn" style="width:100%" onclick="openMemberClubDetailsEditor(\''+esc(userId)+'\',true)">✎ DODAJ / IZMENI PODATKE O ČLANSTVU</button></div>':''}`;
  window.scrollTo(0,0);
 }
+async function openMemberActivityItems(type,userId,fullName){
+ const el=$('activityLogContent');if(!el)return;
+ const config={
+  event:{table:'club_events',label:'DOGAĐAJI',dateField:'starts_at'},
+  meeting:{table:'club_meetings',label:'SASTANCI',dateField:'starts_at'},
+  ride:{table:'rides',label:'MOTO TURE',dateField:'ride_date'}
+ }[type];
+ if(!config){alert('Nepoznata vrsta aktivnosti.');return;}
+ el.innerHTML='<div class="muted">Učitavanje prisustava…</div>';
+ const {data:attendance,error}=await db.from('club_activity_attendance').select('activity_id,created_at').eq('user_id',userId).eq('activity_type',type).order('created_at',{ascending:false});
+ if(error){el.innerHTML='<div class="empty">Ne mogu da učitam prisustva: '+esc(error.message)+'</div>';return;}
+ const rows=attendance||[];
+ if(!rows.length){el.innerHTML='<button type="button" class="activity-history-back" onclick="openMemberActivityHistory(\''+esc(userId)+'\')">← NAZAD NA ČLANA</button><div class="empty">Nema evidentiranih prisustava za ovu kategoriju.</div>';return;}
+ const ids=[...new Set(rows.map(x=>x.activity_id).filter(Boolean))];
+ const {data:activities,error:activitiesError}=await db.from(config.table).select('id,title,starts_at,ride_date,created_at').in('id',ids);
+ if(activitiesError){el.innerHTML='<button type="button" class="activity-history-back" onclick="openMemberActivityHistory(\''+esc(userId)+'\')">← NAZAD NA ČLANA</button><div class="empty">Ne mogu da učitam nazive aktivnosti: '+esc(activitiesError.message)+'</div>';return;}
+ const byId=new Map((activities||[]).map(x=>[String(x.id),x]));
+ const dateLabel=value=>{
+  if(!value)return 'Datum nije unet';
+  const d=new Date(value);
+  return Number.isNaN(d.getTime())?'Datum nije unet':d.toLocaleDateString('sr-RS',{day:'2-digit',month:'2-digit',year:'numeric'});
+ };
+ const items=rows.map(row=>{
+  const item=byId.get(String(row.activity_id));
+  if(!item)return '<div class="activity-history-card"><small>AKTIVNOST NIJE DOSTUPNA</small><strong style="font-size:18px">Objava je možda obrisana</strong><p class="muted">Prisustvo je sačuvano, ali povezani događaj više nije dostupan.</p></div>';
+  const dateValue=type==='ride'?item.ride_date:item.starts_at;
+  return '<div class="activity-history-card"><small>'+config.label+'</small><h3 style="font:800 21px \'Barlow Condensed\',sans-serif;margin:0 0 8px">'+esc(item.title||'Bez naslova')+'</h3><div class="muted">📅 '+dateLabel(dateValue)+'</div></div>';
+ }).join('');
+ el.innerHTML='<button type="button" class="activity-history-back" onclick="openMemberActivityHistory(\''+esc(userId)+'\')">← NAZAD NA ČLANA</button><div class="activity-history-card"><small>ISTORIJA · '+config.label+'</small><h2 style="font:800 24px \'Barlow Condensed\',sans-serif;margin:0">'+esc(fullName||'Član kluba')+'</h2><p class="muted">Ukupno evidentiranih prisustava: '+rows.length+'</p></div>'+items;
+ window.scrollTo(0,0);
+}
 function isSupportedMotorcycleImage(file){
   if(!file)return false;
   const type=String(file.type||'').toLowerCase(),name=String(file.name||'').toLowerCase();
