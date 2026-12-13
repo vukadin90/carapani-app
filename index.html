@@ -1868,9 +1868,9 @@ async function openMemberActivityHistory(userId){
 async function openMemberActivityItems(type,userId,fullName){
  const el=$('activityLogContent');if(!el)return;
  const config={
-  event:{table:'club_events',label:'DOGAĐAJI',dateField:'starts_at'},
-  meeting:{table:'club_meetings',label:'SASTANCI',dateField:'starts_at'},
-  ride:{table:'rides',label:'MOTO TURE',dateField:'ride_date'}
+  event:{table:'club_events',label:'DOGAĐAJI',dateField:'starts_at',columns:'id,title,starts_at'},
+  meeting:{table:'club_meetings',label:'SASTANCI',dateField:'starts_at',columns:'id,title,starts_at'},
+  ride:{table:'rides',label:'MOTO TURE',dateField:'ride_date',columns:'id,title,ride_date'}
  }[type];
  if(!config){alert('Nepoznata vrsta aktivnosti.');return;}
  el.innerHTML='<div class="muted">Učitavanje prisustava…</div>';
@@ -1879,7 +1879,7 @@ async function openMemberActivityItems(type,userId,fullName){
  const rows=attendance||[];
  if(!rows.length){el.innerHTML='<button type="button" class="activity-history-back" onclick="openMemberActivityHistory(\''+esc(userId)+'\')">← NAZAD NA ČLANA</button><div class="empty">Nema evidentiranih prisustava za ovu kategoriju.</div>';return;}
  const ids=[...new Set(rows.map(x=>x.activity_id).filter(Boolean))];
- const {data:activities,error:activitiesError}=await db.from(config.table).select('id,title,starts_at,ride_date,created_at').in('id',ids);
+ const {data:activities,error:activitiesError}=await db.from(config.table).select(config.columns).in('id',ids);
  if(activitiesError){el.innerHTML='<button type="button" class="activity-history-back" onclick="openMemberActivityHistory(\''+esc(userId)+'\')">← NAZAD NA ČLANA</button><div class="empty">Ne mogu da učitam nazive aktivnosti: '+esc(activitiesError.message)+'</div>';return;}
  const byId=new Map((activities||[]).map(x=>[String(x.id),x]));
  const dateLabel=value=>{
