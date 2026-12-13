@@ -1854,7 +1854,7 @@ async function saveActivityRosterChanges(mode){
 }
 async function openMemberActivityHistory(userId){
  const [{data,error},{data:member,error:memberError},{data:details,error:detailsError}]=await Promise.all([
-  db.from('club_activity_attendance').select('activity_type,activity_id,created_at').eq('user_id',userId),
+  db.from('club_activity_attendance').select('activity_type,activity_id,created_at').eq('user_id',userId).eq('is_archived',true),
   db.from('profiles').select('full_name').eq('id',userId).maybeSingle(),
   isAdmin?db.from('club_member_details').select('joined_at,member_degree,degree_started_text').eq('user_id',userId).maybeSingle():Promise.resolve({data:null,error:null})
  ]);
