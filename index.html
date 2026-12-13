@@ -1758,10 +1758,10 @@ async function openAttendanceEditor(type,id,title){
  if(membersLoadError){alert('Ne mogu da učitam članove: '+membersLoadError.message);return;}
  candidateIds=(approvedMembers||[]).map(x=>x.id);
  candidateIds=[...new Set([...candidateIds,...(existing||[]).map(x=>x.user_id)])];
- if(!candidateIds.length){modal('<button class="close" onclick="closeModal()">Zatvori ✕</button><h3>EVIDENCIJA PRISUSTVA</h3><p class="muted">Nema članova koji su glasali za dolazak na ovu aktivnost.</p>');return;}
+ if(!candidateIds.length){modal('<button class="close" onclick="closeModal()">Zatvori ✕</button><h3>EVIDENCIJA PRISUSTVA</h3><p class="muted">Nema odobrenih članova za evidentiranje prisustva.</p>');return;}
  const {data:members,error}=await db.from('profiles').select('id,full_name,club_rank').eq('approved',true).in('id',candidateIds);
  if(error){alert('Ne mogu da učitam članove: '+error.message);return;}
- const eligible=(members||[]).filter(m=>!excludedFromActivityLog(m)).sort((a,b)=>(a.full_name||'').localeCompare(b.full_name||'','sr'));
+ const eligible=(members||[]).sort((a,b)=>(a.full_name||'').localeCompare(b.full_name||'','sr'));
  const checked=new Set((existing||[]).map(x=>x.user_id));
  const list=eligible.length?eligible.map(m=>'<label style="display:flex;align-items:center;gap:10px;padding:11px 5px;border-bottom:1px solid #30343a;font-size:13px"><input type="checkbox" data-attendance-user="'+esc(m.id)+'" '+(checked.has(m.id)?'checked':'')+' style="width:19px;height:19px;accent-color:#d9272e">'+esc(m.full_name||'Član kluba')+'</label>').join(''):'<p class="muted">Nema članova za evidentiranje.</p>';
  const note='Prikazani su svi odobreni članovi kluba, uključujući i one koji nisu glasali. Čekiraj članove koji su bili prisutni; oni koji nisu čekirani neće biti uračunati kao prisutni.';
