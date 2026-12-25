@@ -1815,6 +1815,18 @@ async function loadEvents(){
   el.innerHTML=data?.length?data.map(x=>`<article id="club-event-${esc(x.id)}" class="card">${postImageMarkup(x)}<h4 class="event-title">${esc(x.title||'Bez naslova')}</h4>${x.starts_at?`<p>📅 Datum: ${new Date(x.starts_at).toLocaleDateString('sr-RS',{day:'2-digit',month:'2-digit',year:'numeric'})}</p><p>🕒 Vreme: ${esc(x.event_time_text||new Date(x.starts_at).toLocaleTimeString('sr-RS',{hour:'2-digit',minute:'2-digit'}))}</p>`:''}${x.location?`<p>📍 ${esc(x.location)}</p>`:''}<p>${esc(x.description||'')}</p><div class="actions"><button class="btn" style="background:transparent;border:0;color:#ff454d;padding:3px 0;font-size:11px;font-weight:800;min-height:0;box-shadow:none" type="button" onclick="shareClubEvent('${esc(x.id)}')">↗ PODELI DOGAĐAJ</button></div>${votePanel('event',x.id,votes.rows,votes.members)}${votes.error&&session&&profile?.approved?'<p class="muted">Glasanje će biti aktivno nakon podešavanja baze.</p>':''}${isAdmin?`<button class="btn secondary" style="font-size:10px;padding:6px 9px;margin-top:9px" onclick="openAttendanceEditor('event','${esc(x.id)}','${esc(x.title||'Događaj')}')">EVIDENCIJA PRISUSTVA</button>`:''}${(isAdmin||x.created_by===session?.user?.id)?`<button class="btn secondary" style="font-size:10px;padding:5px 8px;min-height:28px;opacity:.78" type="button" onclick="editClubEvent('${esc(x.id)}')">IZMENI DOGAĐAJ</button>`:''}${isAdmin?`<button class="btn secondary" style="font-size:10px;padding:5px 8px;min-height:28px;opacity:.78" onclick="deleteContent('club_events','${esc(x.id)}')">OBRIŠI OBJAVU</button>`:''}</article>`).join(''):'<div class="empty">Trenutno nema najavljenih događaja.</div>';
 }
 
+
+async function loadMeetings(){
+ const el=$('meetingsList');if(!el)return;
+ if(!session||!profile?.approved){el.innerHTML='<div class="notice">Sastanke mogu da vide samo prijavljeni i odobreni članovi kluba.</div>';return;}
+ if(!isAdmin){el.innerHTML='<div class="notice">Sastanke mogu da vide samo administratori.</div>';return;}
+ el.innerHTML='<div class="empty">Učitavanje sastanaka…</div>';
+ const {data,error}=await db.from('club_meetings').select('*').order('created_at',{ascending:false});
+ if(error){console.error('Učitavanje sastanaka:',error);el.innerHTML='<div class="empty">Ne mogu da učitam sastanke: '+esc(error.message)+'</div>';return;}
+ const votes=await getPostVotes('meeting');
+ el.innerHTML=data?.length?data.map(x=>'<article class="card" id="club-meeting-'+esc(x.id)+'">'+postImageMarkup(x)+'<span class="tag">📝 SASTANAK</span><h4 class="event-title">'+esc(x.title||'SASTANAK')+'</h4>'+(x.starts_at?'<p>📅 Datum: '+new Date(x.starts_at).toLocaleDateString('sr-RS',{day:'2-digit',month:'2-digit',year:'numeric'})+'</p><p>🕒 Vreme: '+esc(x.event_time_text||new Date(x.starts_at).toLocaleTimeString('sr-RS',{hour:'2-digit',minute:'2-digit'}))+'</p>':'')+(x.location?'<p>📍 '+esc(x.location)+'</p>':'')+'<p>'+esc(x.description||'')+'</p>'+votePanel('meeting',x.id,votes.rows,votes.members)+'<div class="actions"><button class="btn secondary" onclick="openAttendanceEditor(\'meeting\',\''+esc(x.id)+'\',\''+esc(x.title||'SASTANAK')+'\')">EVIDENCIJA PRISUSTVA</button><button class="btn secondary" onclick="editMeeting(\''+esc(x.id)+'\')">IZMENI</button><button class="btn danger" onclick="deleteMeeting(\''+esc(x.id)+'\')">OBRIŠI</button></div></article>').join(''):'<div class="empty">Trenutno nema objavljenih sastanaka.</div>';
+}
+
 function excludedFromActivityLog(member){
  const rank=String(member?.club_rank||'').trim().toLocaleLowerCase('sr-RS');
  return ['gost kluba','podrška kluba','podmladak kluba','podpredsednik chapter istok'].includes(rank);
@@ -2664,6 +2676,57 @@ async function publishMemberAnnouncement(){
 async function publishMemberEvent(){if(!session||!canPublishClubEvents()){alert('Objavljivanje događaja je dozvoljeno samo administratoru i Goranu Srećkoviću.');return}const title=$('memberEventTitle').value.trim(),description=$('memberEventDescription').value.trim(),location=$('memberEventLocation').value.trim(),eventDate=$('memberEventDate').value,eventTime=$('memberEventTime').value.trim();if(!title||!description||!location||!eventDate||!eventTime){alert('Popuni sva polja za događaj. U polje za vreme možeš upisati tačno vreme ili tekst ako još nije poznato.');return}const isExactTime=/^([01]\d|2[0-3]):[0-5]\d$/.test(eventTime);const starts_at=new Date(eventDate+'T'+(isExactTime?eventTime:'00:00')).toISOString();
 if(editPostMode?.table==='club_events'){const mode=editPostMode;const {data:updated,error:updateError}=await db.from('club_events').update({title,description,location,starts_at,event_time_text:isExactTime?null:eventTime}).eq('id',mode.id).select('id');if(updateError||!updated?.length){alert('Izmena nije sačuvana: '+(updateError?.message||'Proveri dozvole za izmenu.'));return;}const selectedPhoto=$('memberEventImage').files[0];if(selectedPhoto){const uploaded=await uploadPostImage('club_events',mode.id,selectedPhoto);if(!uploaded.ok){alert('Podaci su izmenjeni, ali nova fotografija nije dodata: '+uploaded.error);return;}if(mode.oldPath)await removePostImage(mode.oldPath);}editPostMode=null;$('memberEventForm').style.display='none';const saveButton=$('memberEventForm').querySelector('button[onclick="publishMemberEvent()"]');if(saveButton)saveButton.textContent='OBJAVI DOGAĐAJ';alert('Događaj je uspešno izmenjen.');await refresh();return;}
 const {data:eventRow,error}=await db.from('club_events').insert({title,description,location,starts_at,event_time_text:isExactTime?null:eventTime,created_by:session.user.id}).select('id').single();if(error){alert('Događaj nije objavljen: '+error.message);return}const photoResult=await uploadPostImage('club_events',eventRow.id,$('memberEventImage').files[0]);if(!photoResult.ok)alert('Događaj je sačuvan, ali fotografija nije dodata: '+photoResult.error);const pushResult=await sendClubPush('Novi klupski događaj',title,'event');if(!pushResult.ok){alert('Događaj je objavljen, ali push nije poslat: '+(pushResult.error||'Nepoznata greška'));}else{alert('Događaj je objavljen. Push poslato: '+(pushResult.sent??0)+', neuspešno: '+(pushResult.failed??0)+'.');}['memberEventTitle','memberEventDescription','memberEventDate','memberEventTime','memberEventLocation','memberEventImage'].forEach(id=>$(id).value='');$('memberEventForm').style.display='none';await refresh()}
+
+async function publishMeeting(){
+ if(!session||!isAdmin){alert('Samo administrator može objaviti sastanak.');return;}
+ const title=$('meetingTitle').value.trim()||'SASTANAK',description=$('meetingDescription').value.trim(),location=$('meetingLocation').value.trim(),day=$('meetingDate').value,time=$('meetingTime').value.trim();
+ if(!description||!location||!day||!time){alert('Popuni opis, datum, vreme i mesto sastanka.');return;}
+ const exact=/^([01]\d|2[0-3]):[0-5]\d$/.test(time),starts=new Date(day+'T'+(exact?time:'00:00'));
+ if(isNaN(starts.getTime())){alert('Unesi ispravan datum sastanka.');return;}
+ const payload={title,description,location,starts_at:starts.toISOString(),event_time_text:exact?null:time};
+ if(editPostMode?.table==='club_meetings'){
+  const mode=editPostMode,{data:updated,error}=await db.from('club_meetings').update(payload).eq('id',mode.id).select('id');
+  if(error||!updated?.length){alert('Izmena nije sačuvana: '+(error?.message||'Proveri dozvole.'));return;}
+  const photo=$('meetingImage').files[0];if(photo){const up=await uploadPostImage('club_meetings',mode.id,photo);if(!up.ok){alert('Sastanak je izmenjen, ali fotografija nije dodata: '+up.error);return;}if(mode.oldPath)await removePostImage(mode.oldPath);}
+  editPostMode=null;alert('Sastanak je izmenjen.');
+ }else{
+  const {data:row,error}=await db.from('club_meetings').insert({...payload,created_by:session.user.id}).select('id').single();
+  if(error){alert('Sastanak nije objavljen: '+error.message);return;}
+  const up=await uploadPostImage('club_meetings',row.id,$('meetingImage').files[0]);if(!up.ok)alert('Sastanak je sačuvan, ali fotografija nije dodata: '+up.error);
+  alert('Sastanak je uspešno objavljen.');
+ }
+ ['meetingTitle','meetingDescription','meetingDate','meetingTime','meetingLocation','meetingImage'].forEach(id=>{if($(id))$(id).value='';});
+ $('meetingTitle').value='SASTANAK';$('meetingLocation').value='Klub Haus';$('meetingForm').style.display='none';
+ await loadMeetings();await renderHomeFeed();
+}
+async function editMeeting(id){
+ if(!isAdmin){alert('Samo administrator može menjati sastanke.');return;}
+ const {data,error}=await db.from('club_meetings').select('*').eq('id',id).maybeSingle();if(error||!data){alert('Ne mogu da učitam sastanak: '+(error?.message||''));return;}
+ const title=prompt('Naziv sastanka:',data.title||'SASTANAK');if(title===null)return;
+ const description=prompt('Opis / dnevni red:',data.description||'');if(description===null)return;
+ const location=prompt('Mesto / lokacija:',data.location||'Klub Haus');if(location===null)return;
+ const oldDate=data.starts_at?new Date(data.starts_at).toISOString().slice(0,10):'',shown=oldDate?oldDate.slice(8,10)+'.'+oldDate.slice(5,7)+'.'+oldDate.slice(0,4):'';
+ const rawDate=prompt('Datum sastanka (DD.MM.GGGG):',shown);if(rawDate===null)return;
+ const m=rawDate.trim().match(/^(\d{2})\.(\d{2})\.(\d{4})$/),iso=m?m[3]+'-'+m[2]+'-'+m[1]:'';
+ const rawTime=prompt('Vreme sastanka (HH:MM ili tekst):',data.event_time_text||(data.starts_at?new Date(data.starts_at).toISOString().slice(11,16):''));if(rawTime===null)return;
+ const time=rawTime.trim(),exact=/^([01]\d|2[0-3]):[0-5]\d$/.test(time),starts=new Date(iso+'T'+(exact?time:'00:00'));
+ if(!title.trim()||!description.trim()||!location.trim()||!/^\d{4}-\d{2}-\d{2}$/.test(iso)||!time||isNaN(starts.getTime())){alert('Proveri naziv, opis, lokaciju, datum i vreme sastanka.');return;}
+ const {data:updated,error:updateError}=await db.from('club_meetings').update({title:title.trim(),description:description.trim(),location:location.trim(),starts_at:starts.toISOString(),event_time_text:exact?null:time}).eq('id',id).select('id');
+ if(updateError||!updated?.length){alert('Izmena nije sačuvana: '+(updateError?.message||'Proveri dozvole.'));return;}
+ const photo=await pickEditedPostImage();if(photo){const {data:current}=await db.from('club_meetings').select('storage_path').eq('id',id).maybeSingle();await saveEditedPostImage('club_meetings',id,current?.storage_path,photo);}
+ alert('Sastanak je izmenjen.');await loadMeetings();await renderHomeFeed();
+}
+async function deleteMeeting(id){
+ if(!isAdmin){alert('Samo administrator može brisati sastanke.');return;}
+ const {data:item,error:findError}=await db.from('club_meetings').select('storage_path,title').eq('id',id).maybeSingle();
+ if(findError||!item){alert('Ne mogu da pronađem sastanak: '+(findError?.message||''));return;}
+ if(!confirm('Da li sigurno želiš da obrišeš sastanak „'+(item.title||'SASTANAK')+'“?'))return;
+ const {data,error}=await db.from('club_meetings').delete().eq('id',id).select('id');
+ if(error){alert('Greška pri brisanju sastanka: '+error.message);return;}if(!data?.length){alert('Sastanak nije obrisan. Proveri administratorske dozvole u Supabase bazi.');return;}
+ const cleanup=await removePostImage(item.storage_path);alert(cleanup?'Sastanak je obrisan, ali fotografija nije uklonjena: '+cleanup.message:'Sastanak je uspešno obrisan.');
+ await loadMeetings();await renderHomeFeed();
+}
+
 db.auth.onAuthStateChange((event)=>{if(event==='INITIAL_SESSION')return;if(event==='PASSWORD_RECOVERY'){setTimeout(showNewPasswordForm,0);return;}setTimeout(refresh,0);});
 if('serviceWorker'in navigator){navigator.serviceWorker.addEventListener('controllerchange',()=>window.location.reload());window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>reg.update()).catch(err=>console.warn('Service worker update:',err)));}
 refresh();
