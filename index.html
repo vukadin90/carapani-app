@@ -1767,12 +1767,32 @@ async function deleteRide(id){
  alert(cleanupError?'Moto vožnja je obrisana, ali fotografija nije uklonjena iz skladišta: '+cleanupError.message:'Moto vožnja i njena fotografija su uspešno obrisane.');
  await loadRides();await renderHomeFeed();await loadClubNotifications();
 }
+async function shareClubEvent(id){
+ if(!session||!profile?.approved){alert('Prijavi se kao odobren član kluba da podeliš događaj.');return;}
+ const {data:eventRow,error}=await db.from('club_events').select('*').eq('id',id).single();
+ if(error||!eventRow){alert('Ne mogu da učitam događaj za deljenje: '+(error?.message||'Događaj nije pronađen.'));return;}
+ const parts=[eventRow.title||'Klupski događaj'];
+ if(eventRow.starts_at){
+  parts.push('📅 Datum: '+new Date(eventRow.starts_at).toLocaleDateString('sr-RS',{day:'2-digit',month:'2-digit',year:'numeric'}));
+  parts.push('🕒 Vreme: '+(eventRow.event_time_text||new Date(eventRow.starts_at).toLocaleTimeString('sr-RS',{hour:'2-digit',minute:'2-digit'})));
+ }
+ if(eventRow.location)parts.push('📍 Mesto: '+eventRow.location);
+ if(eventRow.description)parts.push('',eventRow.description);
+ parts.push('','Moto klub ČARAPANI 🏍️','Otvori aplikaciju: '+window.location.origin+window.location.pathname);
+ const shareData={title:eventRow.title||'Događaj Moto kluba ČARAPANI',text:parts.join('\n'),url:window.location.origin+window.location.pathname};
+ try{
+  if(navigator.share&&(!navigator.canShare||navigator.canShare(shareData))){await navigator.share(shareData);return;}
+  const textToCopy=shareData.text+'\n'+shareData.url;
+  if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(textToCopy);alert('Tekst događaja i link aplikacije su kopirani. Sada ih možeš nalepiti u WhatsApp, Viber ili na društvene mreže.');return;}
+  window.prompt('Kopiraj tekst događaja za deljenje:',textToCopy);
+ }catch(err){if(err?.name!=='AbortError')alert('Deljenje nije uspelo: '+(err?.message||err));}
+}
 async function loadEvents(){
   const el=$('eventsList');if(!session||!profile?.approved){if(el)el.innerHTML='<div class="notice">Događaje mogu da vide samo prijavljeni i odobreni članovi kluba.</div>';return;}
   const {data,error}=await db.from('club_events').select('*').order('created_at',{ascending:false});
   if(error){el.innerHTML='<div class="empty">Događaji još nisu dostupni.</div>';return;}
   const votes=await getPostVotes('event');
-  el.innerHTML=data?.length?data.map(x=>`<article class="card">${postImageMarkup(x)}<h4 class="event-title">${esc(x.title||'Bez naslova')}</h4>${x.starts_at?`<p>📅 Datum: ${new Date(x.starts_at).toLocaleDateString('sr-RS',{day:'2-digit',month:'2-digit',year:'numeric'})}</p><p>🕒 Vreme: ${esc(x.event_time_text||new Date(x.starts_at).toLocaleTimeString('sr-RS',{hour:'2-digit',minute:'2-digit'}))}</p>`:''}${x.location?`<p>📍 ${esc(x.location)}</p>`:''}<p>${esc(x.description||'')}</p>${votePanel('event',x.id,votes.rows,votes.members)}${votes.error&&session&&profile?.approved?'<p class="muted">Glasanje će biti aktivno nakon podešavanja baze.</p>':''}${isAdmin?`<button class="btn secondary" style="font-size:10px;padding:6px 9px;margin-top:9px" onclick="openAttendanceEditor('event','${esc(x.id)}','${esc(x.title||'Događaj')}')">EVIDENCIJA PRISUSTVA</button>`:''}${(isAdmin||x.created_by===session?.user?.id)?`<button class="btn secondary" style="font-size:10px;padding:5px 8px;min-height:28px;opacity:.78" type="button" onclick="editClubEvent('${esc(x.id)}')">IZMENI DOGAĐAJ</button>`:''}${isAdmin?`<button class="btn secondary" style="font-size:10px;padding:5px 8px;min-height:28px;opacity:.78" onclick="deleteContent('club_events','${esc(x.id)}')">OBRIŠI OBJAVU</button>`:''}</article>`).join(''):'<div class="empty">Trenutno nema najavljenih događaja.</div>';
+  el.innerHTML=data?.length?data.map(x=>`<article class="card">${postImageMarkup(x)}<h4 class="event-title">${esc(x.title||'Bez naslova')}</h4>${x.starts_at?`<p>📅 Datum: ${new Date(x.starts_at).toLocaleDateString('sr-RS',{day:'2-digit',month:'2-digit',year:'numeric'})}</p><p>🕒 Vreme: ${esc(x.event_time_text||new Date(x.starts_at).toLocaleTimeString('sr-RS',{hour:'2-digit',minute:'2-digit'}))}</p>`:''}${x.location?`<p>📍 ${esc(x.location)}</p>`:''}<p>${esc(x.description||'')}</p><div class="actions"><button class="btn secondary" type="button" onclick="shareClubEvent('${esc(x.id)}')">↗ PODELI DOGAĐAJ</button></div>${votePanel('event',x.id,votes.rows,votes.members)}${votes.error&&session&&profile?.approved?'<p class="muted">Glasanje će biti aktivno nakon podešavanja baze.</p>':''}${isAdmin?`<button class="btn secondary" style="font-size:10px;padding:6px 9px;margin-top:9px" onclick="openAttendanceEditor('event','${esc(x.id)}','${esc(x.title||'Događaj')}')">EVIDENCIJA PRISUSTVA</button>`:''}${(isAdmin||x.created_by===session?.user?.id)?`<button class="btn secondary" style="font-size:10px;padding:5px 8px;min-height:28px;opacity:.78" type="button" onclick="editClubEvent('${esc(x.id)}')">IZMENI DOGAĐAJ</button>`:''}${isAdmin?`<button class="btn secondary" style="font-size:10px;padding:5px 8px;min-height:28px;opacity:.78" onclick="deleteContent('club_events','${esc(x.id)}')">OBRIŠI OBJAVU</button>`:''}</article>`).join(''):'<div class="empty">Trenutno nema najavljenih događaja.</div>';
 }
 
 function excludedFromActivityLog(member){
