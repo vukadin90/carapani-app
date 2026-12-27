@@ -1665,7 +1665,7 @@ function toggleFeedDescription(button){const description=button.previousElementS
 async function loadNews(){
  const el=$('newsList');if(!el)return;
  const form=$('publisherAnnouncementForm');
- if(form)form.style.display=(session&&profile?.approved&&canPublishClubEvents())?'block':'none';
+ if(form)form.style.display='none';
  if(!session||!profile?.approved){el.innerHTML='<div class="notice">Obaveštenja su dostupna samo prijavljenim i odobrenim članovima kluba.</div>';return;}
  el.innerHTML='<div class="empty">Učitavanje obaveštenja…</div>';
  const {data,error}=await db.from('club_announcements').select('id,title,description,location,starts_at,image_url,created_at').order('created_at',{ascending:false});
