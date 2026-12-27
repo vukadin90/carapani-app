@@ -1670,7 +1670,7 @@ async function loadNews(){
  el.innerHTML='<div class="empty">Učitavanje obaveštenja…</div>';
  const {data,error}=await db.from('club_announcements').select('id,title,description,location,starts_at,image_url,created_at').order('created_at',{ascending:false});
  if(error){el.innerHTML='<div class="empty">Nije moguće učitati obaveštenja: '+esc(error.message)+'</div>';return;}
- const pinnedTitles=['skupstina kluba','pravilnik kluba','bajkerski kod','kako se napreduje u klubu'];
+ const pinnedTitles=['redovne skupstine','pravilnik','bajkerski kod','kako se napreduje'];
  const normalizeAnnouncementTitle=value=>String(value||'').toLowerCase().replace(/[абвгдђежзијклљмнњопрстћуфхцчџш]/g,ch=>({'а':'a','б':'b','в':'v','г':'g','д':'d','ђ':'dj','е':'e','ж':'z','з':'z','и':'i','ј':'j','к':'k','л':'l','љ':'lj','м':'m','н':'n','њ':'nj','о':'o','п':'p','р':'r','с':'s','т':'t','ћ':'c','у':'u','ф':'f','х':'h','ц':'c','ч':'c','џ':'dz','ш':'s'}[ch]||ch)).normalize('NFD').replace(/\p{M}/gu,'');
  const sortedData=[...(data||[])].sort((a,b)=>{const rank=x=>{const title=normalizeAnnouncementTitle(x.title);const index=pinnedTitles.findIndex(t=>title.includes(t));return index<0?99:index;};const ra=rank(a),rb=rank(b);if(ra!==rb)return ra-rb;return new Date(b.created_at||0)-new Date(a.created_at||0);});
  if(!sortedData.length){el.innerHTML='<div class="empty">Trenutno nema objavljenih obaveštenja.</div>';return;}
