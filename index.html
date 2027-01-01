@@ -1783,29 +1783,17 @@ async function deleteRide(id){
  await loadRides();await renderHomeFeed();await loadClubNotifications();
 }
 async function shareClubPost({title,text,url,imageUrl}){
- const shareData={title,text,url};
+ const shareText=text+(imageUrl?'\\n\\n📷 Fotografija objave: '+imageUrl:'');
+ const shareData={title,text:shareText,url};
  try{
-  if(navigator.share){
-   if(imageUrl&&typeof File!=='undefined'){
-    try{
-     const response=await fetch(imageUrl,{mode:'cors',cache:'no-cache'});
-     if(response.ok){
-      const blob=await response.blob();
-      const mime=blob.type||'image/jpeg';
-      const extension=mime.includes('png')?'png':mime.includes('webp')?'webp':'jpg';
-      const imageFile=new File([blob],'carapani-objava.'+extension,{type:mime});
-      const withImage={...shareData,files:[imageFile]};
-      if(!navigator.canShare||navigator.canShare({files:[imageFile]})){
-       await navigator.share(withImage);
-       return;
-      }
-     }
-    }catch(imageError){console.warn('Fotografija objave nije mogla da se pripremi za deljenje:',imageError);}
-   }
-   if(!navigator.canShare||navigator.canShare(shareData)){await navigator.share(shareData);return;}
+  // Keep the caption and direct post link in the native share sheet.
+  // Sending a file can cause some iOS targets to discard the accompanying text.
+  if(navigator.share&&(!navigator.canShare||navigator.canShare(shareData))){
+   await navigator.share(shareData);
+   return;
   }
-  const textToCopy=text+'\\n'+url+(imageUrl?'\\nFotografija objave: '+imageUrl:'');
-  if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(textToCopy);alert('Tekst i link objave su kopirani. Ako fotografija nije automatski priložena, možeš je otvoriti preko linka fotografije.');return;}
+  const textToCopy=shareText+'\\n'+url;
+  if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(textToCopy);alert('Tekst objave i link su kopirani zajedno sa linkom fotografije.');return;}
   window.prompt('Kopiraj objavu za deljenje:',textToCopy);
  }catch(err){if(err?.name!=='AbortError')alert('Deljenje nije uspelo: '+(err?.message||err));}
 }
