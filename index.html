@@ -1782,27 +1782,46 @@ async function deleteRide(id){
  alert(cleanupError?'Moto vožnja je obrisana, ali fotografija nije uklonjena iz skladišta: '+cleanupError.message:'Moto vožnja i njena fotografija su uspešno obrisane.');
  await loadRides();await renderHomeFeed();await loadClubNotifications();
 }
+async function shareClubPost({title,text,url,imageUrl}){
+ const shareData={title,text,url};
+ try{
+  if(navigator.share){
+   if(imageUrl&&typeof File!=='undefined'){
+    try{
+     const response=await fetch(imageUrl,{mode:'cors',cache:'no-cache'});
+     if(response.ok){
+      const blob=await response.blob();
+      const mime=blob.type||'image/jpeg';
+      const extension=mime.includes('png')?'png':mime.includes('webp')?'webp':'jpg';
+      const imageFile=new File([blob],'carapani-objava.'+extension,{type:mime});
+      const withImage={...shareData,files:[imageFile]};
+      if(!navigator.canShare||navigator.canShare({files:[imageFile]})){
+       await navigator.share(withImage);
+       return;
+      }
+     }
+    }catch(imageError){console.warn('Fotografija objave nije mogla da se pripremi za deljenje:',imageError);}
+   }
+   if(!navigator.canShare||navigator.canShare(shareData)){await navigator.share(shareData);return;}
+  }
+  const textToCopy=text+'\\n'+url+(imageUrl?'\\nFotografija objave: '+imageUrl:'');
+  if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(textToCopy);alert('Tekst i link objave su kopirani. Ako fotografija nije automatski priložena, možeš je otvoriti preko linka fotografije.');return;}
+  window.prompt('Kopiraj objavu za deljenje:',textToCopy);
+ }catch(err){if(err?.name!=='AbortError')alert('Deljenje nije uspelo: '+(err?.message||err));}
+}
+
 async function shareClubEvent(id){
  if(!session||!profile?.approved){alert('Prijavi se kao odobren član kluba da podeliš događaj.');return;}
  const {data:eventRow,error}=await db.from('club_events').select('*').eq('id',id).single();
  if(error||!eventRow){alert('Ne mogu da učitam događaj za deljenje: '+(error?.message||'Događaj nije pronađen.'));return;}
  const parts=[eventRow.title||'Klupski događaj'];
- if(eventRow.starts_at){
-  parts.push('📅 Datum: '+new Date(eventRow.starts_at).toLocaleDateString('sr-RS',{day:'2-digit',month:'2-digit',year:'numeric'}));
-  parts.push('🕒 Vreme: '+(eventRow.event_time_text||new Date(eventRow.starts_at).toLocaleTimeString('sr-RS',{hour:'2-digit',minute:'2-digit'})));
- }
+ if(eventRow.starts_at){parts.push('📅 Datum: '+new Date(eventRow.starts_at).toLocaleDateString('sr-RS',{day:'2-digit',month:'2-digit',year:'numeric'}));parts.push('🕒 Vreme: '+(eventRow.event_time_text||new Date(eventRow.starts_at).toLocaleTimeString('sr-RS',{hour:'2-digit',minute:'2-digit'})));}
  if(eventRow.location)parts.push('📍 Mesto: '+eventRow.location);
  if(eventRow.description)parts.push('',eventRow.description);
- parts.push('','Moto klub ČARAPANI 🏍️','Otvori aplikaciju: '+window.location.origin+window.location.pathname);
- const eventUrl=new URL(window.location.pathname,window.location.origin);eventUrl.searchParams.set('event',String(id));const shareData={title:eventRow.title||'Događaj Moto kluba ČARAPANI',text:parts.join('\n'),url:eventUrl.href};
- try{
-  if(navigator.share&&(!navigator.canShare||navigator.canShare(shareData))){await navigator.share(shareData);return;}
-  const textToCopy=shareData.text+'\n'+shareData.url;
-  if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(textToCopy);alert('Tekst događaja i link aplikacije su kopirani. Sada ih možeš nalepiti u WhatsApp, Viber ili na društvene mreže.');return;}
-  window.prompt('Kopiraj tekst događaja za deljenje:',textToCopy);
- }catch(err){if(err?.name!=='AbortError')alert('Deljenje nije uspelo: '+(err?.message||err));}
+ parts.push('','Moto klub ČARAPANI 🏍️');
+ const eventUrl=new URL(window.location.pathname,window.location.origin);eventUrl.searchParams.set('event',String(id));
+ await shareClubPost({title:eventRow.title||'Događaj Moto kluba ČARAPANI',text:parts.join('\\n'),url:eventUrl.href,imageUrl:eventRow.image_url});
 }
-
 async function shareMotoRide(id){
  if(!session||!profile?.approved){alert('Prijavi se kao odobren član kluba da podeliš moto vožnju.');return;}
  const {data:ride,error}=await db.from('rides').select('*').eq('id',id).single();
@@ -1816,10 +1835,8 @@ async function shareMotoRide(id){
  if(ride.route_url)parts.push('🗺️ Ruta: '+ride.route_url);
  parts.push('','Moto klub ČARAPANI 🏍️');
  const rideUrl=new URL(window.location.pathname,window.location.origin);rideUrl.searchParams.set('ride',String(id));
- const shareData={title:ride.title||'Moto vožnja Moto kluba ČARAPANI',text:parts.join('\\n'),url:rideUrl.href};
- try{if(navigator.share&&(!navigator.canShare||navigator.canShare(shareData))){await navigator.share(shareData);return;}const textToCopy=shareData.text+'\\n'+shareData.url;if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(textToCopy);alert('Moto vožnja i direktan link ka objavi su kopirani. Sada ih možeš nalepiti u WhatsApp, Viber ili na društvene mreže.');return;}window.prompt('Kopiraj moto vožnju za deljenje:',textToCopy);}catch(err){if(err?.name!=='AbortError')alert('Deljenje nije uspelo: '+(err?.message||err));}
+ await shareClubPost({title:ride.title||'Moto vožnja Moto kluba ČARAPANI',text:parts.join('\\n'),url:rideUrl.href,imageUrl:ride.image_url});
 }
-
 async function shareClubMeeting(id){
  if(!session||!profile?.approved){alert('Prijavi se kao odobren član kluba da podeliš sastanak.');return;}
  const {data:meeting,error}=await db.from('club_meetings').select('*').eq('id',id).single();
@@ -1830,10 +1847,8 @@ async function shareClubMeeting(id){
  if(meeting.description)parts.push('',meeting.description);
  parts.push('','Moto klub ČARAPANI 🏍️');
  const meetingUrl=new URL(window.location.pathname,window.location.origin);meetingUrl.searchParams.set('meeting',String(id));
- const shareData={title:meeting.title||'Sastanak Moto kluba ČARAPANI',text:parts.join('\\n'),url:meetingUrl.href};
- try{if(navigator.share&&(!navigator.canShare||navigator.canShare(shareData))){await navigator.share(shareData);return;}const textToCopy=shareData.text+'\\n'+shareData.url;if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(textToCopy);alert('Sastanak i direktan link ka objavi su kopirani. Sada ih možeš nalepiti u WhatsApp, Viber ili na društvene mreže.');return;}window.prompt('Kopiraj sastanak za deljenje:',textToCopy);}catch(err){if(err?.name!=='AbortError')alert('Deljenje nije uspelo: '+(err?.message||err));}
+ await shareClubPost({title:meeting.title||'Sastanak Moto kluba ČARAPANI',text:parts.join('\\n'),url:meetingUrl.href,imageUrl:meeting.image_url});
 }
-
 async function shareClubAnnouncement(id){
  if(!session||!profile?.approved){alert('Prijavi se kao odobren član kluba da podeliš obaveštenje.');return;}
  const {data:announcement,error}=await db.from('club_announcements').select('*').eq('id',id).single();
@@ -1842,17 +1857,10 @@ async function shareClubAnnouncement(id){
  if(announcement.starts_at)parts.push('📅 Datum: '+new Date(announcement.starts_at).toLocaleDateString('sr-RS',{day:'2-digit',month:'2-digit',year:'numeric'}));
  if(announcement.location)parts.push('📍 Mesto: '+announcement.location);
  if(announcement.description)parts.push('',announcement.description);
- const announcementUrl=new URL(window.location.pathname,window.location.origin);announcementUrl.searchParams.set('announcement',String(id));
  parts.push('','Moto klub ČARAPANI 🏍️');
- const shareData={title:announcement.title||'Obaveštenje Moto kluba ČARAPANI',text:parts.join('\\n'),url:announcementUrl.href};
- try{
-  if(navigator.share&&(!navigator.canShare||navigator.canShare(shareData))){await navigator.share(shareData);return;}
-  const textToCopy=shareData.text+'\\n'+shareData.url;
-  if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(textToCopy);alert('Obaveštenje i direktan link ka objavi su kopirani. Sada ih možeš nalepiti u WhatsApp, Viber ili na društvene mreže.');return;}
-  window.prompt('Kopiraj obaveštenje za deljenje:',textToCopy);
- }catch(err){if(err?.name!=='AbortError')alert('Deljenje nije uspelo: '+(err?.message||err));}
+ const announcementUrl=new URL(window.location.pathname,window.location.origin);announcementUrl.searchParams.set('announcement',String(id));
+ await shareClubPost({title:announcement.title||'Obaveštenje Moto kluba ČARAPANI',text:parts.join('\\n'),url:announcementUrl.href,imageUrl:announcement.image_url});
 }
-
 async function loadEvents(){
   const el=$('eventsList');if(!session||!profile?.approved){if(el)el.innerHTML='<div class="notice">Događaje mogu da vide samo prijavljeni i odobreni članovi kluba.</div>';return;}
   const {data,error}=await db.from('club_events').select('*').order('created_at',{ascending:false});
